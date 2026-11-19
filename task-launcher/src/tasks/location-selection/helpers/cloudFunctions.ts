@@ -34,3 +34,12 @@ export function getBoundaryPackBaseUrl(): string {
   const bucket = taskStore().isDev ? 'levante-assets-dev' : 'levante-assets-prod';
   return `https://storage.googleapis.com/${bucket}/maps/boundaries`;
 }
+
+/**
+ * Kontur population shards, one gzip file per resolution-5 cell.
+ * The file name is that cell. Counts for resolutions 5, 6, and 7 are inside it.
+ */
+export function getKonturH3ShardBaseUrl(): string {
+  const bucket = taskStore().isDev ? 'levante-assets-dev' : 'levante-assets-prod';
+  return `https://storage.googleapis.com/${bucket}/maps/kontur-h3-r5`;
+}

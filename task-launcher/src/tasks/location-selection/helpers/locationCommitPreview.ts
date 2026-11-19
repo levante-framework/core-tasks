@@ -4,7 +4,7 @@ import { taskStore } from '../../../taskStore';
 import { Logger } from '../../../utils';
 import { getLocationSelectionTaskConfig } from './config';
 import { persistLocation } from './persistLocation';
-import { lookupPopulationForCell } from './populationApi';
+import { konturPopulationFromShard, loadKonturShard, lookupPopulationForCell } from './populationApi';
 import type { LocationSelectionDraft } from './state';
 
 function toH3Cell(h3Index: string, resolution: number): H3Cell {
@@ -42,11 +42,18 @@ export async function buildLocationCommitPreviewWithPopulation(
     cellIdByResolution.set(resolution, latLngToCell(draft.lat, draft.lon, resolution));
   }
 
+  // Resolutions at or above the baseline are in the resolution-5 shard.
+  // Finer cells are chosen here and are not sent to the population functions.
+  const shard = await loadKonturShard(baselineCell);
+
   const evaluateResolution = async (resolution: number) => {
     const cellId = cellIdByResolution.get(resolution);
     if (!cellId) return null;
 
-    const populationResult = await lookupPopulationForCell(cellId, resolution);
+    const populationResult =
+      resolution >= baselineResolution
+        ? konturPopulationFromShard(shard, cellId, resolution)
+        : await lookupPopulationForCell(cellId, resolution);
     const population = populationResult.population;
     if (populationResult.source !== 'unknown' && observedPopulationSource === 'unknown') {
       observedPopulationSource = populationResult.source;
