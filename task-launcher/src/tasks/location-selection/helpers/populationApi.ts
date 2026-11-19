@@ -1,10 +1,6 @@
 import type { RoarAppkit } from '@levante-framework/firekit';
 import { taskStore } from '../../../taskStore';
-import {
-  getDefaultPopulationKonturH3ApiUrl,
-  getDefaultPopulationWorldpopH3ApiUrl,
-  getKonturH3ShardBaseUrl,
-} from './cloudFunctions';
+import { getDefaultPopulationKonturH3ApiUrl, getKonturH3ShardBaseUrl } from './cloudFunctions';
 
 type PopulationSource = 'kontur' | 'worldpop';
 
@@ -17,7 +13,7 @@ type KonturShard = {
   resolutions?: Record<string, Record<string, number>>;
 };
 
-const POPULATION_LOOKUP_TIMEOUT_MS = 25000;
+const POPULATION_LOOKUP_TIMEOUT_MS = 90_000;
 
 const shardCache = new Map<string, KonturShard>();
 
@@ -149,18 +145,5 @@ async function fetchPopulation(
 }
 
 export async function lookupPopulationForCell(cellId: string, resolution: number): Promise<PopulationLookupResult> {
-  const konturUrl = getDefaultPopulationKonturH3ApiUrl();
-  const worldpopUrl = getDefaultPopulationWorldpopH3ApiUrl();
-  const orderedSources: PopulationSource[] = ['kontur', 'worldpop'];
-
-  let attemptedKnownSource: PopulationSource | 'unknown' = 'unknown';
-  for (let i = 0; i < orderedSources.length; i += 1) {
-    const source = orderedSources[i];
-    const endpoint = source === 'kontur' ? konturUrl : worldpopUrl;
-    const result = await fetchPopulation(endpoint, source, cellId, resolution);
-    if (result.source !== 'unknown') attemptedKnownSource = result.source;
-    if (typeof result.population === 'number') return result;
-  }
-
-  return { population: null, source: attemptedKnownSource };
+  return fetchPopulation(getDefaultPopulationKonturH3ApiUrl(), 'kontur', cellId, resolution);
 }

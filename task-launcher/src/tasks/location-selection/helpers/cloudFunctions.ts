@@ -15,10 +15,6 @@ export function getDefaultPopulationKonturH3ApiUrl(): string {
   return `${getLevanteAdminCloudFunctionsBaseUrl()}/populationKonturH3`;
 }
 
-export function getDefaultPopulationWorldpopH3ApiUrl(): string {
-  return `${getLevanteAdminCloudFunctionsBaseUrl()}/populationWorldpopH3`;
-}
-
 export function getCartoBasemapTileUrlTemplate(): string {
   return `${getLevanteAdminCloudFunctionsBaseUrl()}/cartoBasemapTile/light_all/{z}/{x}/{y}{r}.png`;
 }
