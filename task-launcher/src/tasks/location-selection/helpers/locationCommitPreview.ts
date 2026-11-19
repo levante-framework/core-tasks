@@ -120,7 +120,10 @@ export async function buildLocationCommitPreviewWithPopulation(
   if (!parsed.success) {
     Logger.getInstance().capture('Failed to parse CoarseLocation', {
       taskName: taskStore().task,
-      issues: parsed.error.issues,
+      issues: parsed.error.issues.map((issue) => ({
+        path: issue.path,
+        code: issue.code,
+      })),
     });
     return null;
   }
