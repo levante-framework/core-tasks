@@ -140,6 +140,8 @@ export async function buildLocationSavePayload() {
 
     if (location) {
       await persistLocation(location);
+      taskStore('locationSelectionDraft', null);
+      taskStore('locationSelectionPendingSuggestion', null);
     }
   } catch (error) {
     Logger.getInstance().capture('Failed to save location data', {
