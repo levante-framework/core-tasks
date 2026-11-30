@@ -104,25 +104,25 @@ export const enterFullscreen = {
       if (responseInProgress) return;
       responseInProgress = true;
 
-      // Both resume() and requestFullscreen() require transient activation:
-      // some browsers (especially Safari) only honor them when they are
-      // *called* synchronously during a user gesture. Nothing may be awaited
-      // before them within the user gesture handler, since after the first
-      // await the handler continues on a later microtask, by which point the
-      // gesture's activation has expired and the call is rejected, e.g.,
-      // Safari 18.x throws "Cannot request fullscreen without transient
-      // activation" if resume() is awaited before requestFullscreen().
-      //
-      // Ordering matters between these two synchronous calls: we start
-      // resume() *first* and only request fullscreen after. Requesting
-      // fullscreen first begins a transition that leaves resume()'s promise
-      // pending until it completes, which causes the await below to hang and
-      // prevent the trial from ever advancing.
-      //
-      // If the context is already running (later tasks in a battery), skip
-      // resume() so it does not consume the press that fullscreen needs
-      // (DASHBOARD-5). First-task / suspended audio keeps the #512 order.
       try {
+        // Both resume() and requestFullscreen() require transient activation:
+        // some browsers (especially Safari) only honor them when they are
+        // *called* synchronously during a user gesture. Nothing may be awaited
+        // before them within the user gesture handler, since after the first
+        // await the handler continues on a later microtask, by which point the
+        // gesture's activation has expired and the call is rejected, e.g.,
+        // Safari 18.x throws "Cannot request fullscreen without transient
+        // activation" if resume() is awaited before requestFullscreen().
+        //
+        // Ordering matters between these two synchronous calls: we start
+        // resume() *first* and only request fullscreen after. Requesting
+        // fullscreen first begins a transition that leaves resume()'s promise
+        // pending until it completes, which causes the await below to hang and
+        // prevent the trial from ever advancing.
+        //
+        // If the context is already running (later tasks in a battery), skip
+        // resume() so it does not consume the press that fullscreen needs
+        // (DASHBOARD-5). First-task / suspended audio keeps the #512 order.
         const audioCtx = jsPsych.pluginAPI.audioContext() as AudioContext | null;
         const resumePromise = audioCtx && audioCtx.state !== 'running' ? resumeAudio(audioCtx) : undefined;
 
