@@ -69,6 +69,14 @@ function getRandomValue(max: number, avoid: number, tolerance: number = 0.1) {
   return result * max;
 }
 
+function setNumberLineSliderTrackFill(slider: HTMLInputElement) {
+  const min = Number(slider.min);
+  const max = Number(slider.max);
+  const value = Number(slider.value);
+  const progress = ((value - min) / (max - min)) * 100;
+  slider.style.background = `linear-gradient(to right, #275BDD ${progress}%, #edf0ed ${progress}%)`;
+}
+
 export const slider = (
   layoutConfigMap: Record<string, LayoutConfigType>,
   terminateCat: boolean,
@@ -135,6 +143,7 @@ export const slider = (
       startTime = performance.now();
 
       const stim = (trial || taskStore().nextStimulus) as StimulusType;
+      const downex = stim.downex;
       const itemLayoutConfig = layoutConfigMap[stim.itemId];
       const incorrectPracticeResponses: Array<string | null> = [];
       taskStore('incorrectPracticeResponses', incorrectPracticeResponses);
@@ -221,9 +230,19 @@ export const slider = (
           continueBtn.classList.add('primary');
         }
 
-        const slider = document.getElementById('jspsych-html-slider-response-response') as HTMLButtonElement;
-
         slider.addEventListener('input', () => (chosenAnswer = Number(slider.value)));
+
+        // slider has custom styling for younger kids
+        if (downex) {
+          slider.classList.add('number-line-slider-override');
+
+          const updateSliderTrack = () => {
+            setNumberLineSliderTrackFill(slider);
+          };
+          updateSliderTrack();
+          slider.addEventListener('input', updateSliderTrack);
+          slider.addEventListener('change', updateSliderTrack);
+        }
       } else {
         // disable continue button and make invisible
         const continueBtn = document.getElementById('jspsych-html-slider-response-next') as HTMLButtonElement;
