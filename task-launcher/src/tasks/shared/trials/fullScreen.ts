@@ -88,11 +88,12 @@ export const enterFullscreen = {
 
     const continueButton = document.querySelector<HTMLButtonElement>('#jspsych-html-multi-response-btngroup button');
     const handleContinue = async (event: Event) => {
-      // The html-multi-response plugin registers its own click handler on the
-      // wrapping div; as the event bubbles up from our button it would record a
-      // response and disable every button. stopImmediatePropagation here stops
-      // that bubble, and preventDefault on touchend suppresses the synthesized
-      // ghost click.
+      // We advance the trial ourselves (finishTrial below), so the
+      // html-multi-response plugin must not also handle this event. It registers
+      // its own click handler on the wrapping div; as the event bubbles up from
+      // our button it would record a response and disable every button.
+      // stopImmediatePropagation here stops that bubble, and preventDefault on
+      // touchend suppresses the synthesized ghost click.
       event.preventDefault();
       event.stopImmediatePropagation();
 
