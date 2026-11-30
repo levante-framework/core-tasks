@@ -96,11 +96,11 @@ export const enterFullscreen = {
       event.preventDefault();
       event.stopImmediatePropagation();
 
-      // Guard re-entrant presses with a flag instead of detaching our listeners.
-      // If we detached them, a press during the audio-resume wait would bubble
-      // to the plugin and disable the button, leaving a later retry dead. Keeping
-      // the listeners attached means this handler always runs first and
-      // swallows the extra press while still blocking the plugin above.
+      // Guard re-entrant responses with a flag instead of detaching our
+      // listeners. If we detached them, a response during the audio-resume wait
+      // would bubble to the plugin and disable the button, leaving a later retry
+      // dead. Keeping the listeners attached means this handler always runs first
+      // and swallows the extra response while still blocking the plugin above.
       if (responseInProgress) return;
       responseInProgress = true;
 
@@ -121,7 +121,7 @@ export const enterFullscreen = {
         // prevent the trial from ever advancing.
         //
         // If the context is already running (later tasks in a battery), skip
-        // resume() so it does not consume the press that fullscreen needs
+        // resume() so it does not consume the user gesture that fullscreen needs
         // (DASHBOARD-5). First-task / suspended audio keeps the #512 order.
         const audioCtx = jsPsych.pluginAPI.audioContext() as AudioContext | null;
         const resumePromise = audioCtx && audioCtx.state !== 'running' ? resumeAudio(audioCtx) : undefined;
