@@ -7,18 +7,14 @@ import { jsPsych } from '../../taskSetup';
 import { activateFullscreen } from '../helpers/activateFullscreen';
 
 const AUDIO_RESUME_WAIT_MS = 3000;
-const AUDIO_START_FAILED_FALLBACK = 'The sound did not start. Turn the volume up and tap Continue again.';
-
-function audioStartFailedMessage() {
-  const translations = taskStore().translations as { audioStartFailed?: string };
-  return translations.audioStartFailed || AUDIO_START_FAILED_FALLBACK;
-}
+const AUDIO_START_FAILED_FALLBACK = 'The sound did not start. Tap Continue to try again.';
 
 function showAudioStartFailed() {
   const note = document.getElementById('lev-audio-start-failed');
   if (!note) return;
+  const t = taskStore().translations as { audioStartFailed?: string };
   note.hidden = false;
-  note.textContent = audioStartFailedMessage();
+  note.textContent = t.audioStartFailed || AUDIO_START_FAILED_FALLBACK;
 }
 
 function reportAudioStartFailure(error: unknown) {
