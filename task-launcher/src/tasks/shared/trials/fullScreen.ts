@@ -81,31 +81,28 @@ export const enterFullscreen = {
     const inputDetector = setupInputDetection();
     taskStore('inputCapability', inputDetector.capability);
 
-    // We listen for both 'touchend' and 'click' so the button responds on the
-    // widest range of devices. On touch, the two can fire for a single tap:
-    // browsers synthesize a 'click' after 'touchend'. Modern mobile browsers do
-    // this reliably, but older ones are inconsistent, which is why we can't rely
-    // on 'click' alone and keep the 'touchend' listener too. The `handled` flag
-    // ensures the trial only advances once when both fire for the same tap.
+    // Guards against advancing twice for one response; allowAnotherResponse
+    // re-arms it after a failed audio start so the user can try again.
+    let responseInProgress = false;
+    const allowAnotherResponse = () => (responseInProgress = false);
+
     const continueButton = document.querySelector<HTMLButtonElement>('#jspsych-html-multi-response-btngroup button');
-    let handled = false;
-    const allowAnotherTap = () => {
-      handled = false;
-      continueButton?.addEventListener('click', handleContinue);
-      continueButton?.addEventListener('touchend', handleContinue);
-    };
     const handleContinue = async (event: Event) => {
-      // We manage advancement ourselves (finishTrial below), so stop the event
-      // from reaching the html-multi-response plugin's own button handler, which
-      // would otherwise run against the DOM we've just torn down and throw.
-      // preventDefault on touchend also suppresses the synthesized ghost click.
+      // The html-multi-response plugin registers its own click handler on the
+      // wrapping div; as the event bubbles up from our button it would record a
+      // response and disable every button. stopImmediatePropagation here stops
+      // that bubble, and preventDefault on touchend suppresses the synthesized
+      // ghost click.
       event.preventDefault();
       event.stopImmediatePropagation();
 
-      if (handled) return;
-      handled = true;
-      continueButton?.removeEventListener('click', handleContinue);
-      continueButton?.removeEventListener('touchend', handleContinue);
+      // Guard re-entrant presses with a flag instead of detaching our listeners.
+      // If we detached them, a press during the audio-resume wait would bubble
+      // to the plugin and disable the button, leaving a later retry dead. Keeping
+      // the listeners attached means this handler always runs first and
+      // swallows the extra press while still blocking the plugin above.
+      if (responseInProgress) return;
+      responseInProgress = true;
 
       // Both resume() and requestFullscreen() require transient activation:
       // some browsers (especially Safari) only honor them when they are
@@ -123,7 +120,7 @@ export const enterFullscreen = {
       // prevent the trial from ever advancing.
       //
       // If the context is already running (later tasks in a battery), skip
-      // resume() so it does not consume the tap that fullscreen needs
+      // resume() so it does not consume the press that fullscreen needs
       // (DASHBOARD-5). First-task / suspended audio keeps the #512 order.
       try {
         const audioCtx = jsPsych.pluginAPI.audioContext() as AudioContext | null;
@@ -133,7 +130,7 @@ export const enterFullscreen = {
 
         const audioStarted = resumePromise ? await resumePromise : true;
         if (!audioStarted) {
-          allowAnotherTap();
+          allowAnotherResponse();
           showAudioStartFailed();
           reportAudioStartFailure(new Error('Audio context did not start'));
           return;
@@ -141,12 +138,20 @@ export const enterFullscreen = {
 
         jsPsych.finishTrial({ success: true, rt: Math.round(performance.now() - startTime) });
       } catch (error) {
-        // requestFullscreen can still throw synchronously. The button listeners
-        // are already gone, so finish the trial instead of leaving Continue dead.
+        // requestFullscreen can still throw synchronously. Finish the trial
+        // rather than leaving Continue stuck mid-response.
         reportAudioStartFailure(error);
         jsPsych.finishTrial({ success: true, rt: Math.round(performance.now() - startTime) });
       }
     };
+
+    // We listen for both 'touchend' and 'click' so the button responds on the
+    // widest range of devices. On touch, the two can fire for a single tap:
+    // browsers synthesize a 'click' after 'touchend'. Modern mobile browsers do
+    // this reliably, but older ones are inconsistent, which is why we can't rely
+    // on 'click' alone and keep the 'touchend' listener too. The
+    // `responseInProgress` flag ensures the trial only advances once when both
+    // fire for the same tap.
     continueButton?.addEventListener('click', handleContinue);
     continueButton?.addEventListener('touchend', handleContinue);
   },
