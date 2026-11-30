@@ -7,7 +7,7 @@ import { jsPsych } from '../../taskSetup';
 import { activateFullscreen } from '../helpers/activateFullscreen';
 
 const AUDIO_RESUME_WAIT_MS = 3000;
-const AUDIO_START_FAILED_FALLBACK = 'The sound did not start. Tap the button to try again.';
+const AUDIO_START_FAILED_FALLBACK = 'Oops! The sound did not start. Press the button to try again.';
 
 function showAudioStartFailed() {
   const note = document.getElementById('lev-audio-start-failed');
@@ -65,7 +65,7 @@ export const enterFullscreen = {
     const t = taskStore().translations;
     return `<div class="lev-row-container header" style="flex-direction:column;gap:1rem;">
         <p>${t.generalFullscreen}</p>
-        <p id="lev-audio-start-failed" hidden></p>
+        <p id="lev-audio-start-failed" style="color:#e64a19;font-weight:bold;font-size:1.6em;" hidden></p>
       </div>
       `;
   },
