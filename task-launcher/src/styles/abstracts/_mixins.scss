@@ -4,8 +4,8 @@
 /// Thumb appearance for Number Line Slider (`::-webkit-slider-thumb` / `::-moz-range-thumb`).
 @mixin number-line-slider-thumb {
   background: $border-accent;
-  width: 50px;
-  height: 50px;
+  width: 35px;
+  height: 35px;
   border-radius: 50%;
   border-color: $bg-accent_secondary;
   border-style: solid;
