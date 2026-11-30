@@ -34,23 +34,14 @@ export async function getMediaAssets(
     url += `&pageToken=${nextPageToken}`;
   }
 
-  let data: ResponseDataType;
-  let response: Response;
-
-  response = await fetch(url);
-  if (!response.ok) {
-    throw new Error(`GCS listing failed for ${bucketName} (${response.status} ${response.statusText})`);
-  }
-  data = await response.json();
+  let data: ResponseDataType = await fetchListing(url, bucketName);
 
   // add temporary fallback for en-US and de-DE until we have the correct folders in the bucket
   if (!data.items || data.items.length === 0) {
     if (folder === 'audio/en-US') {
-      response = await fetch(`https://storage.googleapis.com/storage/v1/b/${bucket}/o?prefix=audio/en/`);
-      data = await response.json();
+      data = await fetchListing(`https://storage.googleapis.com/storage/v1/b/${bucket}/o?prefix=audio/en/`, bucketName);
     } else if (folder === 'audio/de-DE') {
-      response = await fetch(`https://storage.googleapis.com/storage/v1/b/${bucket}/o?prefix=audio/de/`);
-      data = await response.json();
+      data = await fetchListing(`https://storage.googleapis.com/storage/v1/b/${bucket}/o?prefix=audio/de/`, bucketName);
     }
   }
 
@@ -77,6 +68,14 @@ export async function getMediaAssets(
   } else {
     return categorizedObjects;
   }
+}
+
+async function fetchListing(url: string, bucketName: string): Promise<ResponseDataType> {
+  const response = await fetch(url);
+  if (!response.ok) {
+    throw new Error(`GCS listing failed for ${bucketName} (${response.status} ${response.statusText})`);
+  }
+  return response.json();
 }
 
 function isLanguageAndDeviceValid(filePath: string, languageCode: string, taskName: string) {
