@@ -13,8 +13,8 @@ type ResponseItemType = {
 };
 
 type ResponseDataType = {
-  items: ResponseItemType[];
-  nextPageToken: string;
+  items?: ResponseItemType[];
+  nextPageToken?: string;
 };
 
 export async function getMediaAssets(
@@ -36,28 +36,24 @@ export async function getMediaAssets(
     url += `&pageToken=${nextPageToken}`;
   }
 
-  let data: ResponseDataType;
-  let response: Response;
-
-  response = await retryTransient(() => fetch(url));
-  data = await response.json();
+  let data: ResponseDataType = await fetchListing(url, bucketName);
 
   // add temporary fallback for en-US and de-DE until we have the correct folders in the bucket
   if (!data.items || data.items.length === 0) {
     if (folder === 'audio/en-US') {
-      response = await retryTransient(() =>
-        fetch(`https://storage.googleapis.com/storage/v1/b/${bucket}/o?prefix=audio/en/&${listFields}`),
+      data = await fetchListing(
+        `https://storage.googleapis.com/storage/v1/b/${bucket}/o?prefix=audio/en/&${listFields}`,
+        bucketName,
       );
-      data = await response.json();
     } else if (folder === 'audio/de-DE') {
-      response = await retryTransient(() =>
-        fetch(`https://storage.googleapis.com/storage/v1/b/${bucket}/o?prefix=audio/de/&${listFields}`),
+      data = await fetchListing(
+        `https://storage.googleapis.com/storage/v1/b/${bucket}/o?prefix=audio/de/&${listFields}`,
+        bucketName,
       );
-      data = await response.json();
     }
   }
 
-  data.items.forEach((item) => {
+  data.items?.forEach((item) => {
     if (isLanguageAndDeviceValid(item.name, language, taskName) && isWhitelisted(item.name, whitelist)) {
       const contentType = item.contentType;
       const id = item.name;
@@ -80,6 +76,19 @@ export async function getMediaAssets(
   } else {
     return categorizedObjects;
   }
+}
+
+async function fetchListing(url: string, bucketName: string): Promise<ResponseDataType> {
+  return retryTransient(async () => {
+    const response = await fetch(url);
+    if (!response.ok) {
+      throw Object.assign(
+        new Error(`GCS listing failed for ${bucketName} (${response.status} ${response.statusText})`),
+        { status: response.status },
+      );
+    }
+    return response.json();
+  });
 }
 
 function isLanguageAndDeviceValid(filePath: string, languageCode: string, taskName: string) {

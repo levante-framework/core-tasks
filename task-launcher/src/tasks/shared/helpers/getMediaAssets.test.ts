@@ -3,8 +3,13 @@ import { getMediaAssets } from './getMediaAssets';
 
 const listFields = 'fields=items(name,contentType),nextPageToken';
 
-function jsonResponse(body: unknown) {
-  return { json: async () => body };
+function jsonResponse(body: unknown, status = 200) {
+  return {
+    ok: status >= 200 && status < 300,
+    status,
+    statusText: status === 200 ? 'OK' : 'Error',
+    json: async () => body,
+  };
 }
 
 describe('getMediaAssets', () => {
@@ -78,5 +83,23 @@ describe('getMediaAssets', () => {
     expect(fetchMock.mock.calls[1][0]).toBe(
       `https://storage.googleapis.com/storage/v1/b/levante-assets-prod/o?prefix=audio/en/&${listFields}`,
     );
+  });
+
+  it('returns empty categories when a folder listing has no items', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse({})));
+
+    const assets = await getMediaAssets('levante-assets-prod/visual/missing-task', {}, 'en-US', 'missing-task');
+
+    expect(assets).toEqual({ images: {}, audio: {}, video: {} });
+  });
+
+  it('does not retry a missing listing', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(jsonResponse({}, 404));
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(
+      getMediaAssets('levante-assets-prod/visual/missing-task', {}, 'en-US', 'missing-task'),
+    ).rejects.toThrow(/GCS listing failed/);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 });
