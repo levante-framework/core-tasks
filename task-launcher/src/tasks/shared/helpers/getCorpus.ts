@@ -118,6 +118,9 @@ function containsLettersOrSlash(str: string) {
 /** Guessing parameter used when a corpus has no chance level. jsCAT 5.x otherwise assumes 0. */
 export const DEFAULT_CHANCE_LEVEL = 0.5;
 
+// item discrimination when a corpus cell is missing or not a finite number
+export const DEFAULT_DISCRIMINATION = 1;
+
 /**
  * Chance level for CAT scoring and item selection.
  * Uses the corpus cell when it is a finite number, including 0.
@@ -136,6 +139,26 @@ export function resolveChanceLevel(value: unknown): number {
   }
   const parsed = Number(text);
   return Number.isFinite(parsed) ? parsed : DEFAULT_CHANCE_LEVEL;
+}
+
+/**
+ * Discrimination for CAT scoring and item selection.
+ * Uses the corpus cell when it is a finite number.
+ * A missing `discrimination` column, a blank cell, or non-numeric text falls back to 1.
+ */
+export function resolveDiscrimination(value: unknown): number {
+  if (typeof value === 'number') {
+    return Number.isFinite(value) ? value : DEFAULT_DISCRIMINATION;
+  }
+  if (value == null) {
+    return DEFAULT_DISCRIMINATION;
+  }
+  const text = String(value).trim();
+  if (text === '') {
+    return DEFAULT_DISCRIMINATION;
+  }
+  const parsed = parseFloat(text);
+  return Number.isFinite(parsed) ? parsed : DEFAULT_DISCRIMINATION;
 }
 
 function rawChanceLevel(row: ParsedRowType): unknown {
@@ -209,7 +232,7 @@ const transformCSV = (csvInput: ParsedRowType[], sequentialStimulus: boolean): T
       trialNumber: row.trial_num,
       downex: row.downex?.toUpperCase() === 'TRUE' || row.downex?.toUpperCase() === 'CHECKED',
       storyGroup: _toNumber(row.story_group),
-      discrimination: parseFloat(row.discrimination),
+      discrimination: resolveDiscrimination(row.discrimination),
       responseBranches: writeResponseBranches(row),
       storyBranch: row.story_branch,
       animationTypes: parseCommaSeparated(row.animation_types),

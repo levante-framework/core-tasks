@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Logger } from '../../../utils/logger';
-import { getCorpus, resolveChanceLevel, withCatGuessing } from './getCorpus';
+import { getCorpus, resolveChanceLevel, resolveDiscrimination, withCatGuessing } from './getCorpus';
 
 type CorpusRow = {
   itemId: string;
@@ -148,6 +148,18 @@ describe('resolveChanceLevel', () => {
     expect(resolveChanceLevel(undefined)).toBe(0.5);
     expect(resolveChanceLevel('')).toBe(0.5);
     expect(resolveChanceLevel('NA')).toBe(0.5);
+  });
+});
+
+describe('resolveDiscrimination', () => {
+  it('keeps a finite discrimination and otherwise uses 1', () => {
+    expect(resolveDiscrimination(0)).toBe(0);
+    expect(resolveDiscrimination(2.5)).toBe(2.5);
+    expect(resolveDiscrimination('1.25')).toBe(1.25);
+    expect(resolveDiscrimination(undefined)).toBe(1);
+    expect(resolveDiscrimination('')).toBe(1);
+    expect(resolveDiscrimination('NA')).toBe(1);
+    expect(resolveDiscrimination(Number.NaN)).toBe(1);
   });
 });
 
