@@ -1,9 +1,9 @@
 import {
   convertItemToString,
-  validateLayoutConfig,
-  prepareChoices,
   DEFAULT_LAYOUT_CONFIG,
   mapDistractorsToString,
+  prepareChoices,
+  validateLayoutConfig,
 } from '../../shared/helpers';
 
 type GetConfigReturnType = {
@@ -15,7 +15,7 @@ export const getLayoutConfig = (
   stimulus: StimulusType,
   translations: Record<string, string>,
   mediaAssets: MediaAssetsType,
-  trialNumber: number,
+  _trialNumber: number,
 ): GetConfigReturnType => {
   const { answer, distractors, trialType } = stimulus;
   const defaultConfig: LayoutConfigType = JSON.parse(JSON.stringify(DEFAULT_LAYOUT_CONFIG));
@@ -40,6 +40,12 @@ export const getLayoutConfig = (
   } else {
     defaultConfig.classOverrides.buttonClassList = ['primary'];
   }
+
+  defaultConfig.animationTimeControl = stimulus.animationTimestamps?.length
+    ? 'timestamp'
+    : stimulus.animationAudioTriggers?.length
+      ? 'audio-file'
+      : null;
 
   const messages = validateLayoutConfig(defaultConfig, mediaAssets, translations, stimulus);
 

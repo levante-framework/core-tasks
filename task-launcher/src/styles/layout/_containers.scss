@@ -165,6 +165,10 @@
     max-width: 100%;
     width: calc(3 * $response-size-default);
     height: calc(3 * $response-size-default);
+    -webkit-user-drag: none;
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
   }
 }
 
@@ -194,6 +198,11 @@
 
 .lev-stim-content-x-3 {
   @extend .lev-stim-content;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
 
   img {
     width: calc(3 * $response-size-default);
@@ -309,4 +318,108 @@
   flex-direction: row;
   align-items: center;
   gap: 30px;
+}
+
+.theta-estimate-container {
+  position: absolute;
+  top: 30px;
+  left: 30px;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  width: 30%;
+  max-height: 50%;
+  border: 1px solid red;
+  border-radius: 10px;
+  background-color: $bg-bubble-base;
+  color: black;
+  font-size: 1.5rem;
+  font-weight: $font-weight-bold;
+  padding: 10px;
+}
+
+.audio-keys-container {
+  position: absolute;
+  top: 5px;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center; 
+  color: black;
+  background-color: transparent;
+  border: transparent;
+  padding: 5px;
+  font-size: 1.5rem;
+  font-weight: $font-weight-bold;
+
+  p {
+    margin: 0;
+  }
+}
+
+// holds experimenter buttons for pausing, leaving the task, or reentering fullscreen
+.experimenter-button-container {
+  position: absolute;
+  bottom: $replay_btn_pos;
+  left: $replay_btn_pos;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: min(8px, 1vh);
+}
+
+.participant-button-container {
+  position: absolute;
+  top: $replay_btn_pos;
+  right: $replay_btn_pos;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-end;
+  gap: min(8px, 1vh);
+}
+
+
+.bubble-instruction-pinned {
+  position: fixed;
+  z-index: 4;
+  margin: 0;
+}
+
+.bubble-around-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+
+  button.img-transparent {
+    position: absolute;
+    pointer-events: auto;
+
+    img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+    }
+  }
+}
+
+.multi-button-stack {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+
+.stack-overlay {
+  display: grid;
+  grid-template-areas: overlay;
+  place-items: center;
+
+  button {
+    grid-area: overlay;
+  }
 }

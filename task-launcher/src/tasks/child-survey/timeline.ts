@@ -1,7 +1,13 @@
 import { taskStore } from '../../taskStore';
 import { getLayoutConfig } from '../child-survey/helpers/config';
-import { createPreloadTrials, getRealTrials, initTimeline, initTrialSaving } from '../shared/helpers';
-import { enterFullscreen, exitFullscreen, finishExperiment, setupStimulus, taskFinished } from '../shared/trials';
+import {
+  createPreloadTrials,
+  getRealTrials,
+  initTimeline,
+  initTrialSaving,
+  reportCorpusValidationErrors,
+} from '../shared/helpers';
+import { enterFullscreen, exitFullscreen, setupStimulus, taskFinished } from '../shared/trials';
 import { initializeCat, jsPsych } from '../taskSetup';
 import { surveyItem } from './helpers/stimulus';
 
@@ -9,11 +15,11 @@ export default function buildChildSurveyTimeline(config: Record<string, any>, me
   const preloadTrials = createPreloadTrials(mediaAssets).default;
 
   initTrialSaving(config);
-  const initialTimeline = initTimeline(config, enterFullscreen, finishExperiment);
+  const initialTimeline = initTimeline(config, enterFullscreen);
 
   const timeline = [preloadTrials, initialTimeline];
 
-  let corpus: StimulusType[] = taskStore().corpora.stimulus;
+  const corpus: StimulusType[] = taskStore().corpora.stimulus;
   const translations: Record<string, string> = taskStore().translations;
   const validationErrorMap: Record<string, string> = {};
 
@@ -30,11 +36,7 @@ export default function buildChildSurveyTimeline(config: Record<string, any>, me
     i += 1;
   }
 
-  if (Object.keys(validationErrorMap).length) {
-    console.error('The following errors were found');
-    console.table(validationErrorMap);
-    throw new Error('Something went wrong. Please look in the console for error details');
-  }
+  reportCorpusValidationErrors(validationErrorMap);
 
   const trialConfig = {
     trialType: 'audio',

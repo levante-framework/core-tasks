@@ -1,97 +1,51 @@
 import jsPsychHtmlMultiResponse from '@jspsych-contrib/plugin-html-multi-response';
-import { jsPsych } from '../../taskSetup';
 import { mediaAssets } from '../../..';
-import { PageStateHandler, PageAudioHandler, replayButtonSvg, setupReplayAudio } from '../../shared/helpers';
 import { taskStore } from '../../../taskStore';
+import {
+  addExperimenterButtons,
+  enableOkButton,
+  getParticipantUtilityButtonsHtml,
+  PageAudioHandler,
+  PageStateHandler,
+  setupFullscreenButton,
+  setupReplayAudio,
+} from '../../shared/helpers';
+import { jsPsych } from '../../taskSetup';
+import { resolveMemoryGamePrompt } from '../helpers/resolveMemoryGamePrompt';
 
+// Whether this run's display prompt durations have been measured. taskStore's durations are reset at the start
+// of every run, so this has to be too, or a second run in the same page session never measures them.
 let setPromptDurations = false;
 
-const instructionData = [
-  // downex instructions
-  {
-    prompt: 'memoryGameInstruct1',
-    image: 'catAvatar',
-    buttonText: 'continueButtonText',
-  },
-  {
-    prompt: 'memoryGameInstruct6Downex',
-    image: 'catAvatar',
-    buttonText: 'continueButtonText',
-  },
-  {
-    prompt: 'memoryGameInstruct10Downex',
-    image: 'catAvatar',
-    buttonText: 'continueButtonText',
-  },
-  {
-    prompt: 'heartsAndFlowersEncourage2',
-    image: 'rocket@2x',
-    buttonText: 'continueButtonText',
-  },
-  {
-    prompt: 'heartsAndFlowersPlayTime',
-    image: 'catAvatar',
-    buttonText: 'continueButtonText',
-  },
-  // older kid instructions
-  {
-    prompt: 'memoryGameInstruct1',
-    image: 'catAvatar',
-    buttonText: 'continueButtonText',
-  },
-  {
-    prompt: 'memoryGameInstruct2',
-    image: 'highlightedBlock',
-    buttonText: 'continueButtonText',
-  },
-  {
-    prompt: 'memoryGameInstruct3',
-    video: 'selectSequence',
-    buttonText: 'continueButtonText',
-  },
-  {
-    prompt: 'memoryGameInstruct4',
-    image: 'catAvatar',
-    buttonText: 'continueButtonText',
-  },
-  {
-    prompt: 'memoryGameInstruct5',
-    image: 'catAvatar',
-    buttonText: 'continueButtonText',
-  },
-  {
-    prompt: 'memoryGameInstruct6',
-    image: 'catAvatar',
-    buttonText: 'continueButtonText',
-  },
-  {
-    prompt: 'memoryGameBackwardPrompt',
-    video: 'selectSequenceReverse',
-    buttonText: 'continueButtonText',
-  },
-];
+/** Lets this run measure its display prompt durations on its first instruction screen. */
+export function resetDisplayPromptDurations() {
+  setPromptDurations = false;
+}
 
 const replayButtonHtmlId = 'replay-btn-revisited';
 
-const instructions = instructionData.map((data) => {
+/**
+ * Builds an instruction screen from a corpus row's prompt and media.
+ * @param promptKey camelized audio/translation key of the prompt
+ * @param mediaKey camelized key of an image or video (videos are checked first)
+ * @param displayPromptKeys prompts played before display trials; their durations are measured on the first screen
+ */
+export function buildInstructionScreen(promptKey: string, mediaKey: string, displayPromptKeys: string[]) {
   return {
     type: jsPsychHtmlMultiResponse,
     stimulus: () => {
       const t = taskStore().translations;
-      const mediaSrc = data.video ? mediaAssets.video[data.video] : mediaAssets.images[data.image as string];
+      const resolvedPromptKey = resolveMemoryGamePrompt(promptKey);
+      const isVideo = mediaKey in mediaAssets.video;
+      const mediaSrc = isVideo ? mediaAssets.video[mediaKey] : mediaAssets.images[mediaKey];
       return `<div class="lev-stimulus-container">
-                        <button
-                            id="${replayButtonHtmlId}"
-                            class="replay"
-                        >
-                            ${replayButtonSvg}
-                        </button>
+                        ${getParticipantUtilityButtonsHtml(replayButtonHtmlId)}
                         <div class="lev-row-container instruction">
-                            <p>${t[data.prompt]}</p>
+                            <p>${t[resolvedPromptKey]}</p>
                         </div>
                         <div class="lev-stim-content-x-3">
                             ${
-                              data.video
+                              isVideo
                                 ? `<video class='instruction-video-small' autoplay loop>
                                     <source src=${mediaSrc} type='video/mp4'>
                                 </video>`
@@ -100,40 +54,37 @@ const instructions = instructionData.map((data) => {
                                     alt="Image not loading ${mediaSrc}. Please continue the task."
                                 />`
                             }
-                        </div>                    
+                        </div>
                     </div>`;
     },
     prompt_above_buttons: true,
-    button_choices: data.buttonText ? ['Next'] : [],
+    button_choices: ['Next'],
     button_html: () => {
       const t = taskStore().translations;
-
-      if (data.buttonText) {
-        return [
-          `<button class="primary">
-                  ${t[data.buttonText]}
+      return [
+        `<button class="primary" disabled>
+                  ${t.continueButtonText}
           </button>`,
-        ];
-      }
+      ];
     },
     keyboard_choices: 'NO_KEYS',
     post_trial_gap: 500,
     on_load: async () => {
+      const resolvedPromptKey = resolveMemoryGamePrompt(promptKey);
       const audioConfig: AudioConfigType = {
         restrictRepetition: {
           enabled: false,
-          maxRepetitions: 2,
         },
         onEnded: () => {
-          if (!data.buttonText) {
-            jsPsych.finishTrial();
-          }
+          enableOkButton();
         },
       };
 
-      PageAudioHandler.playAudio(mediaAssets.audio[data.prompt], audioConfig);
-      const pageStateHandler = new PageStateHandler(data.prompt, true);
+      PageAudioHandler.playAudio(resolvedPromptKey, audioConfig);
+      const pageStateHandler = new PageStateHandler(resolvedPromptKey, true);
       setupReplayAudio(pageStateHandler);
+      addExperimenterButtons();
+      setupFullscreenButton();
 
       // hide toast if it is there
       const toast = document.getElementById('lev-toast-default');
@@ -145,23 +96,13 @@ const instructions = instructionData.map((data) => {
       if (!setPromptDurations) {
         setPromptDurations = true;
 
-        const displayPromptDurations =
-          taskStore().language === 'en'
-            ? {
-                memoryGameInstruct7Downex: await PageAudioHandler.getAudioDuration(
-                  mediaAssets.audio.memoryGameInstruct7Downex,
-                ),
-                memoryGameDisplay: await PageAudioHandler.getAudioDuration(mediaAssets.audio.memoryGameDisplay),
-                memoryGameInstruct2Downex: await PageAudioHandler.getAudioDuration(
-                  mediaAssets.audio.memoryGameInstruct2Downex,
-                ),
-                memoryGameInstruct4Downex: await PageAudioHandler.getAudioDuration(
-                  mediaAssets.audio.memoryGameInstruct4Downex,
-                ),
-              }
-            : {
-                memoryGameDisplay: await PageAudioHandler.getAudioDuration(mediaAssets.audio.memoryGameDisplay),
-              };
+        const displayPromptDurations: Record<string, number> = {};
+        for (const key of displayPromptKeys) {
+          const duration = mediaAssets.audio[key] && (await PageAudioHandler.getAudioDuration(mediaAssets.audio[key]));
+          if (duration) {
+            displayPromptDurations[key] = duration;
+          }
+        }
 
         taskStore('displayPromptDurations', displayPromptDurations);
       }
@@ -174,11 +115,4 @@ const instructions = instructionData.map((data) => {
       });
     },
   };
-});
-
-export const reverseOrderPrompt = instructions.pop();
-export const reverseOrderInstructions = instructions.pop();
-export const readyToPlay = instructions.pop();
-
-export const defaultInstructions = instructions.slice(5, 9);
-export const downexInstructions = instructions.slice(0, 5);
+}

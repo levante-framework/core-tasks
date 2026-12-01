@@ -1,7 +1,15 @@
 import jsPsychHtmlMultiResponse from '@jspsych-contrib/plugin-html-multi-response';
 import { mediaAssets } from '../../..';
-import { replayButtonSvg, PageStateHandler, setupReplayAudio, PageAudioHandler } from '../helpers';
 import { taskStore } from '../../../taskStore';
+import {
+  addExperimenterButtons,
+  enableOkButton,
+  getParticipantUtilityButtonsHtml,
+  PageAudioHandler,
+  PageStateHandler,
+  setupFullscreenButton,
+  setupReplayAudio,
+} from '../helpers';
 
 const replayButtonHtmlId = 'replay-btn-revisited';
 
@@ -15,12 +23,7 @@ export const repeatInstructionsMessage = {
   stimulus: () => {
     const t = taskStore().translations;
     return `<div class="lev-stimulus-container">
-                <button
-                  id="${replayButtonHtmlId}"
-                  class="replay"
-                >
-                ${replayButtonSvg}
-                </button>
+                ${getParticipantUtilityButtonsHtml(replayButtonHtmlId)}
                 <div class="lev-row-container instruction">
                   <p>${t.generalRepeatInstructions}</p>
                 </div>
@@ -30,14 +33,24 @@ export const repeatInstructionsMessage = {
   button_choices: ['Continue'],
   button_html: () => {
     const t = taskStore().translations;
-    return `<button class="primary">${t.continueButtonText}</button>`;
+    return `<button class="primary" disabled>${t.continueButtonText}</button>`;
   },
   keyboard_choices: 'NO_KEYS',
   on_load: () => {
-    PageAudioHandler.playAudio(mediaAssets.audio.generalRepeatInstructions);
+    const audioConfig: AudioConfigType = {
+      restrictRepetition: {
+        enabled: true,
+        maxRepetitions: 2,
+      },
+      onEnded: enableOkButton,
+    };
+
+    PageAudioHandler.playAudio('generalRepeatInstructions', audioConfig);
 
     const pageStateHandler = new PageStateHandler('generalRepeatInstructions', true);
     setupReplayAudio(pageStateHandler);
+    addExperimenterButtons();
+    setupFullscreenButton();
   },
   on_finish: () => {
     PageAudioHandler.stopAndDisconnectNode();

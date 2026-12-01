@@ -1,14 +1,14 @@
 // Used in Math and Matrix-reasoning so far
-import _omitBy from 'lodash/omitBy';
+
+import type { RoarAppkit } from '@levante-framework/firekit';
+import i18next from 'i18next';
 import _isNull from 'lodash/isNull';
 import _isUndefined from 'lodash/isUndefined';
-import _toNumber from 'lodash/toNumber';
-import i18next from 'i18next';
-import { isRoarApp } from './isRoarApp';
+import _omitBy from 'lodash/omitBy';
+import type { TaskStoreDataType } from '../../../taskStore';
 import { camelize } from './camelize';
-import { RoarAppkit } from '@levante-framework/firekit';
-import { TaskStoreDataType } from '../../../taskStore';
 import { getAge } from './getAge';
+import { isRoarApp } from './isRoarApp';
 
 export const DEFAULT_LAYOUT_CONFIG: LayoutConfigType = {
   playAudioOnLoad: true,
@@ -36,32 +36,46 @@ export const DEFAULT_LAYOUT_CONFIG: LayoutConfigType = {
   showStimImage: true,
   response: {
     target: '',
-    displayValues: ['OK'],
-    values: ['OK'],
+    displayValues: [],
+    values: [],
     targetIndex: 0,
   },
   inCorrectTrialConfig: {
     onIncorrectTrial: 'end',
   },
-  disableOkButton: false,
+  multiStimImage: false,
+  disableOkButton: true,
+  animationTimeControl: null,
+  givePracticeFeedback: true,
 };
 
 const defaultCorpus: Record<string, string> = {
   egmaMath: 'math-item-bank',
+  heartsAndFlowers: 'hearts-and-flowers-item-bank',
   matrixReasoning: 'matrix-reasoning-item-bank',
+  memoryGame: 'memory-game-item-bank',
   mentalRotation: 'mental-rotation-item-bank',
   sameDifferentSelection: 'same-different-selection-item-bank',
   trog: 'trog-item-bank',
   theoryOfMind: 'theory-of-mind-item-bank',
   vocab: 'vocab-item-bank',
-  roarInference: 'type_inference-demo-2024-11-11v3',
   adultReasoning: 'adult-reasoning-item-bank',
   hostileAttribution: 'hostile-attribution-item-bank',
   childSurvey: 'child-survey-item-bank',
 };
 
+// TODO: Hearts and Flowers v1 (any version but 2) predates its corpus and runs a shorter, untimed structure.
+// utilities/render-live-corpora.mjs applies the same rule; keep the two in sync
+// deprecate when v1 is obsolete and the corpus is no longer needed
+const HEARTS_AND_FLOWERS_V1_CORPUS = 'hearts-and-flowers-v1-item-bank';
+
+function getDefaultCorpus(taskName: string, version: number) {
+  if (taskName === 'hearts-and-flowers' && version !== 2) return HEARTS_AND_FLOWERS_V1_CORPUS;
+  return defaultCorpus[camelize(taskName)];
+}
+
 export const setSharedConfig = async (
-  firekit: RoarAppkit,
+  firekit: RoarAppkit | null,
   gameParams: GameParamsType,
   userParams: UserParamsType,
 ): Promise<TaskStoreDataType> => {
@@ -89,17 +103,27 @@ export const setSharedConfig = async (
     storeItemId,
     cat,
     heavyInstructions,
-    inferenceNumStories,
+    experimenterButtons,
+    showAudioKeys,
     numberOfStories,
     semThreshold,
     startingTheta,
     demoMode,
+    debug,
     version,
     taskVersion, // deprecated; use `version` — kept for backward compatibility
+    bubblePractice,
+    bubblePracticeAgeLimit,
+    _isPaused,
   } = cleanParams;
 
+  const ageYears = Number(age) || getAge(Number(birthMonth), Number(birthYear));
+  // Absent, blank, or non-numeric means the limit is unset.
+  const ageLimit = Number(bubblePracticeAgeLimit);
+  const ageLimitIsSet = bubblePracticeAgeLimit !== '' && Number.isFinite(ageLimit);
+
   const config = {
-    userMetadata: { ...userMetadata, age: Number(age) || getAge(Number(birthMonth), Number(birthYear)) },
+    userMetadata: { ...userMetadata, age: ageYears },
     audioFeedback: audioFeedback || 'neutral',
     skipInstructions: !!skipInstructions, // Not used in any task
     startTime: new Date(),
@@ -122,23 +146,27 @@ export const setSharedConfig = async (
 
     cat: !!cat, // defaults to false
     heavyInstructions: !!heavyInstructions,
-    inferenceNumStories: Number(inferenceNumStories) || undefined,
+    // On unless a variant explicitly sets this false. Params are typed as strings but may be booleans at runtime.
+    // The under-5 gate is applied in setTaskStore.
+    experimenterButtons: String(experimenterButtons).trim().toLowerCase() !== 'false',
+    showAudioKeys: !!showAudioKeys,
     numberOfStories: Number(numberOfStories) || 3,
     semThreshold: Number(semThreshold),
     startingTheta: Number(startingTheta),
     demoMode: !!demoMode,
+    debug: !!debug,
+    bubblePractice: !!bubblePractice && (!ageLimitIsSet || ageYears < ageLimit),
     version: Number((version ?? taskVersion) || 1),
     displayPromptDurations: {},
+    taskTimer: null,
+    isPaused: false,
   };
 
-  // default corpus if nothing is passed in
+  // Default corpus for administrations whose variant has no corpus param.
+  // This fallback will be deprecated eventually, once every variant names its corpus.
   if (!config.corpus) {
-    config.corpus = defaultCorpus[camelize(taskName)];
+    config.corpus = getDefaultCorpus(taskName, config.version);
   }
-
-  const updatedGameParams = Object.fromEntries(
-    Object.entries(gameParams).map(([key, value]) => [key, config[key as keyof typeof config] ?? value]),
-  );
 
   return config;
 };

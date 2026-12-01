@@ -1,18 +1,42 @@
 import 'regenerator-runtime/runtime';
 // setup
-import { initTrialSaving, initTimeline, createPreloadTrials } from '../shared/helpers';
-import { instructions } from './trials/instructions';
-import { jsPsych } from '../taskSetup';
+import { createPreloadTrials, initTimeline, initTrialSaving } from '../shared/helpers';
 // trials
-import { enterFullscreen, exitFullscreen, finishExperiment, taskFinished } from '../shared/trials';
+import { enterFullscreen, exitFullscreen, taskFinished } from '../shared/trials';
+import { jsPsych } from '../taskSetup';
+import {
+  bubbleOverButtonPractice,
+  bubblePoppingPractice,
+  buttonPressPractice,
+  pressBubblePractice,
+} from './trials/bubblePopping';
+import {
+  bubblePracticeFeedbackInstruction,
+  bubblePracticeOutro,
+  buttonIntroInstruction,
+  firstInstruction,
+  remainingInstructions,
+} from './trials/instructions';
 
 export default function buildIntroTimeline(config: Record<string, any>, mediaAssets: MediaAssetsType) {
   const preloadTrials = createPreloadTrials(mediaAssets).default;
 
   initTrialSaving(config);
-  const initialTimeline = initTimeline(config, enterFullscreen, finishExperiment);
+  const initialTimeline = initTimeline(config, enterFullscreen);
 
-  const timeline = [preloadTrials, initialTimeline, ...instructions];
+  const timeline = [
+    preloadTrials,
+    initialTimeline,
+    firstInstruction,
+    bubblePoppingPractice,
+    bubblePracticeFeedbackInstruction,
+    bubbleOverButtonPractice,
+    pressBubblePractice,
+    buttonIntroInstruction,
+    buttonPressPractice,
+    bubblePracticeOutro,
+    ...remainingInstructions,
+  ];
 
   timeline.push(taskFinished('introFinished'));
   timeline.push(exitFullscreen);

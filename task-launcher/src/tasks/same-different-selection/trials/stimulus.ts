@@ -1,21 +1,24 @@
 import jsPsychHtmlMultiResponse from '@jspsych-contrib/plugin-html-multi-response';
 import { mediaAssets } from '../../..';
+import { taskStore } from '../../../taskStore';
 import {
+  addExperimenterButtons,
+  camelize,
+  disableOkButton,
+  enableOkButton,
+  getParticipantUtilityButtonsHtml,
+  PageAudioHandler,
   PageStateHandler,
   prepareChoices,
-  replayButtonSvg,
-  setupReplayAudio,
-  PageAudioHandler,
-  camelize,
-  enableOkButton,
-  disableOkButton,
   selectNextSequentialTrial,
+  setupFullscreenButton,
+  setupReplayAudio,
+  updateTheta,
 } from '../../shared/helpers';
-import { finishExperiment } from '../../shared/trials';
-import { isTouchScreen, jsPsych } from '../../taskSetup';
-import { taskStore } from '../../../taskStore';
-import { updateTheta } from '../../shared/helpers';
+import { displayDebugInfo } from '../../shared/helpers/displayDebugInfo';
 import { shouldTerminateCat } from '../../shared/helpers/shouldTerminateCat';
+import { finishTaskEarly } from '../../shared/trials';
+import { isTouchScreen, jsPsych } from '../../taskSetup';
 
 const replayButtonHtmlId = 'replay-btn-revisited';
 let incorrectPracticeResponses: string[] = [];
@@ -23,6 +26,7 @@ let startTime: number;
 let selection: string | null = null;
 let selectionIdx: number | null = null;
 let currentTrialId: string = ''; // used to prevent audio from overlapping between trials
+let isFeedbackPlaying = false;
 
 const SELECT_CLASS_NAME = 'info-shadow';
 
@@ -34,7 +38,9 @@ export const generateImageChoices = (choices: string[]) => {
 };
 
 function enableBtns(btnElements: HTMLButtonElement[]) {
-  btnElements.forEach((btn) => btn.removeAttribute('disabled'));
+  btnElements.forEach((btn) => {
+    btn.removeAttribute('disabled');
+  });
 }
 
 function getTestDimensionsHtml(stim: StimulusType) {
@@ -47,12 +53,7 @@ function getTestDimensionsHtml(stim: StimulusType) {
 
   return `
         <div class="lev-stimulus-container">
-          <button
-              id="${replayButtonHtmlId}"
-              class="replay"
-          >
-              ${replayButtonSvg}
-          </button>
+          ${getParticipantUtilityButtonsHtml(replayButtonHtmlId)}
           <div class="lev-row-container instruction">
             <p>${t[prompt]}</p>
           </div>
@@ -62,7 +63,7 @@ function getTestDimensionsHtml(stim: StimulusType) {
 function getSomethingSameHtml(stim: StimulusType) {
   const t = taskStore().translations;
 
-  const leftImageSrc: string = stim.trialType == 'something-same-1' ? stim.image[0] : (stim.image as string);
+  const leftImageSrc: string = stim.trialType === 'something-same-1' ? stim.image[0] : (stim.image as string);
 
   const leftPromptHtml = stim.trialType === 'something-same-2' ? `<p>${t[camelize(stim.audioFile[0])]}</p>` : '';
   const rightPromptHtml =
@@ -72,17 +73,17 @@ function getSomethingSameHtml(stim: StimulusType) {
 
   const leftImageHtml = `
     <button class='image-medium no-pointer-events' style="${
-      stim.trialType == 'something-same-1' ? 'visibility: hidden;' : ''
+      stim.trialType === 'something-same-1' ? 'visibility: hidden;' : ''
     }">
       <img src=${mediaAssets.images[camelize(leftImageSrc)]} alt=${leftImageSrc} />
     </button>
   `;
 
   // randomize choices if there is an answer
-  const randomize = !!stim.answer ? 'yes' : 'no';
+  const randomize = stim.answer ? 'yes' : 'no';
   const { choices } = prepareChoices(stim.answer as string, stim.distractors as string[], randomize);
   const images: string[] =
-    stim.trialType == 'something-same-1'
+    stim.trialType === 'something-same-1'
       ? (stim.image as string[]).map((image) => {
           return `<img src=${mediaAssets.images[camelize(image)]} alt=${image} />`;
         })
@@ -102,12 +103,7 @@ function getSomethingSameHtml(stim: StimulusType) {
 
   return `
     <div class="lev-stimulus-container-wide">
-      <button
-        id="${replayButtonHtmlId}"
-        class="replay"
-      >
-        ${replayButtonSvg}
-      </button>
+      ${getParticipantUtilityButtonsHtml(replayButtonHtmlId)}
       <div class="horizontal-wrapper">
         ${
           stim.trialType === 'something-same-2'
@@ -121,7 +117,7 @@ function getSomethingSameHtml(stim: StimulusType) {
         </div>
       </div>
       <div class="horizontal-wrapper">
-        <div class="lev-stim-content">
+        <div class="lev-stim-content" id="stim-img-container">
           ${leftImageHtml}
         </div>
         <div class="lev-stim-content" id="img-button-container">
@@ -143,23 +139,28 @@ export function handleButtonFeedback(
   responsevalue: number,
   correctAudio: string,
 ) {
+  if (isFeedbackPlaying) {
+    return;
+  }
+
+  isFeedbackPlaying = true;
+
   const choice = btn?.parentElement?.id || '';
   const answer = taskStore().correctResponseIdx.toString();
 
   const isCorrectChoice = choice.includes(answer);
-  let feedbackAudio;
+  let feedbackAudioKey: string;
   if (isCorrectChoice) {
     btn.classList.add('success-shadow');
-    feedbackAudio = mediaAssets.audio[correctAudio];
+    feedbackAudioKey = correctAudio;
   } else {
     btn.classList.add('error-shadow');
-    feedbackAudio = mediaAssets.audio.feedbackTryAgain;
-    // renable buttons
-    setTimeout(() => enableBtns(cards), 500);
+    feedbackAudioKey = 'feedbackTryAgain';
     incorrectPracticeResponses.push(choice);
   }
 
   function finishTrial() {
+    isFeedbackPlaying = false;
     jsPsych.finishTrial({
       response: choice,
       incorrectPracticeResponses,
@@ -171,7 +172,6 @@ export function handleButtonFeedback(
   const correctAudioConfig: AudioConfigType = {
     restrictRepetition: {
       enabled: false,
-      maxRepetitions: 2,
     },
     onEnded: finishTrial,
   };
@@ -179,14 +179,21 @@ export function handleButtonFeedback(
   const incorrectAudioConfig: AudioConfigType = {
     restrictRepetition: {
       enabled: false,
-      maxRepetitions: 2,
+    },
+    onEnded: () => {
+      isFeedbackPlaying = false;
+      enableBtns(cards);
     },
   };
 
+  // Clear onended before stop so an interrupted clip cannot unlock early
+  if (PageAudioHandler.audioSource) {
+    PageAudioHandler.audioSource.onended = null;
+  }
   PageAudioHandler.stopAndDisconnectNode(); // disconnect first to avoid overlap
   isCorrectChoice
-    ? PageAudioHandler.playAudio(feedbackAudio, correctAudioConfig)
-    : PageAudioHandler.playAudio(feedbackAudio, incorrectAudioConfig);
+    ? PageAudioHandler.playAudio(feedbackAudioKey, correctAudioConfig)
+    : PageAudioHandler.playAudio(feedbackAudioKey, incorrectAudioConfig);
 }
 
 export const stimulus = (trial?: StimulusType) => {
@@ -194,7 +201,7 @@ export const stimulus = (trial?: StimulusType) => {
     type: jsPsychHtmlMultiResponse,
     data: () => {
       const stim = trial || taskStore().nextStimulus;
-      let isPracticeTrial = stim.assessmentStage === 'practice_response';
+      const isPracticeTrial = stim.assessmentStage === 'practice_response';
       return {
         save_trial: stim.assessmentStage !== 'instructions',
         assessment_stage: stim.assessmentStage,
@@ -211,20 +218,21 @@ export const stimulus = (trial?: StimulusType) => {
     button_choices: () => {
       const stim = trial || taskStore().nextStimulus;
       if (stim.trialType === 'test-dimensions') {
-        const randomize = !!stim.answer ? 'yes' : 'no';
+        const randomize = stim.answer ? 'yes' : 'no';
         // Randomize choices if there is an answer
         const { choices } = prepareChoices(stim.answer, stim.distractors, randomize);
         return generateImageChoices(choices);
       } else {
-        return ['OK'];
+        return [taskStore().translations.continueButtonText];
       }
     },
     button_html: () => {
       const stim = trial || taskStore().nextStimulus;
       const buttonClass = stim.trialType === 'test-dimensions' ? 'image-medium' : 'primary';
       const buttonStyle = stim.trialType !== 'test-dimensions' ? 'margin: 16px' : '';
+      const disabled = stim.assessmentStage === 'instructions' ? ' disabled' : '';
 
-      return `<button class="${buttonClass}" style="${buttonStyle}">%choice%</button>`;
+      return `<button class="${buttonClass}" style="${buttonStyle}"${disabled}>%choice%</button>`;
     },
     response_ends_trial: () => {
       const stim = trial || taskStore().nextStimulus;
@@ -242,33 +250,58 @@ export const stimulus = (trial?: StimulusType) => {
 
       currentTrialId = stimulus.itemId;
 
+      let pageStateHandler: PageStateHandler | undefined;
+
       if (trialType === 'something-same-2') {
         // something-same-2 trials have multiple audio files
-        const audioFiles = audioFile as string[];
+        const audioKeys = [...(audioFile as string[])];
+        pageStateHandler = new PageStateHandler(audioKeys, true);
+        const queue = [...audioKeys];
+        setupReplayAudio(pageStateHandler);
 
         const audioConfig: AudioConfigType = {
           restrictRepetition: {
             enabled: false,
-            maxRepetitions: 2,
           },
           onEnded: () => {
             if (currentTrialId !== stimulus.itemId) {
               return;
             }
 
-            if (audioFiles.length) {
-              PageAudioHandler.playAudio(mediaAssets.audio[camelize(audioFiles.shift() as string)], audioConfig);
+            if (queue.length) {
+              PageAudioHandler.playAudio(queue.shift() as string, audioConfig);
             }
           },
         };
 
-        PageAudioHandler.playAudio(mediaAssets.audio[camelize(audioFiles.shift() as string)], audioConfig);
+        PageAudioHandler.playAudio(queue.shift() as string, audioConfig);
       } else {
-        PageAudioHandler.playAudio(mediaAssets.audio[camelize(audioFile)]);
+        const pageStateHandler = new PageStateHandler(audioFile, true);
+        setupReplayAudio(pageStateHandler);
+
+        const audioConfig: AudioConfigType =
+          stimulus.assessmentStage === 'instructions'
+            ? {
+                restrictRepetition: {
+                  enabled: false,
+                },
+                onEnded: enableOkButton,
+              }
+            : {
+                restrictRepetition: {
+                  enabled: false,
+                },
+              };
+
+        PageAudioHandler.playAudio(audioFile, audioConfig);
+
+        if (stimulus.assessmentStage === 'instructions') {
+          disableOkButton();
+        }
       }
 
-      const pageStateHandler = new PageStateHandler(audioFile, true);
-      setupReplayAudio(pageStateHandler);
+      addExperimenterButtons();
+      setupFullscreenButton();
       const jspsychButtonContainer = document.getElementById('jspsych-html-multi-response-btngroup') as HTMLDivElement;
       jspsychButtonContainer.classList.add('lev-response-row');
       jspsychButtonContainer.classList.add('multi-4');
@@ -284,6 +317,14 @@ export const stimulus = (trial?: StimulusType) => {
 
         const okButtonContainer = document.getElementById('ok-button-container') as HTMLDivElement;
         okButtonContainer.appendChild(jspsychButtonContainer);
+
+        // prevent button size mismatch on narrow screens
+        const buttonRect = document.getElementById('img-button-container')?.children[0]?.getBoundingClientRect();
+        const stimImage = document.getElementById('stim-img-container')?.children[0] as HTMLElement;
+
+        if (buttonRect?.width) {
+          stimImage.style.width = `${buttonRect.width}px`;
+        }
       }
 
       if (trialType === 'something-same-2') {
@@ -341,34 +382,61 @@ export const stimulus = (trial?: StimulusType) => {
         let numberOfErrors = 0;
 
         if (stimulus.assessmentStage === 'practice_response') {
-          const okButton = document.querySelector('.primary') as HTMLButtonElement;
+          const okButton = document.querySelector('.primary:not(.exit-confirmation-choice)') as HTMLButtonElement;
           okButton.addEventListener('click', (e) => {
             if (selectionIdx !== taskStore().correctResponseIdx) {
               const rightPrompt = document.getElementById('right-prompt') as HTMLParagraphElement;
               const leftPrompt = document.getElementById('left-prompt') as HTMLParagraphElement;
-              rightPrompt.innerHTML = `<p>${taskStore().translations.feedbackNotQuiteRight}</p>`;
+              const secondPromptAudio = (audioFile as string[])[1];
+              const feedbackAudio = ['feedbackNotQuiteRight', secondPromptAudio];
+
+              pageStateHandler!.audioFile = feedbackAudio;
+
+              rightPrompt.innerHTML = `<p>${taskStore().translations.feedbackNotQuiteRight} ${
+                taskStore().translations[camelize(secondPromptAudio)]
+              }</p>`;
               leftPrompt.style.visibility = 'hidden';
 
               numberOfErrors++;
+              const numberOfErrorsThisCall = numberOfErrors;
 
               const audioConfig: AudioConfigType = {
                 restrictRepetition: {
                   enabled: false,
-                  maxRepetitions: 2,
+                },
+                onEnded: () => {
+                  const secondAudioConfig: AudioConfigType = {
+                    restrictRepetition: {
+                      enabled: false,
+                    },
+                    onEnded: () => {
+                      pageStateHandler!.enableReplayBtn();
+                    },
+                  };
+
+                  if (numberOfErrorsThisCall === numberOfErrors) {
+                    // don't overlap audio
+                    PageAudioHandler.playAudio(feedbackAudio[1], secondAudioConfig);
+                  }
                 },
               };
 
-              PageAudioHandler.stopAndDisconnectNode();
-              PageAudioHandler.playAudio(mediaAssets.audio.feedbackNotQuiteRight, audioConfig);
+              PageAudioHandler.stopAndDisconnectNode(true);
+              pageStateHandler!.disableReplayBtn();
+              PageAudioHandler.playAudio(feedbackAudio[0], audioConfig);
 
-              responseBtns.forEach((btn) => btn.classList.remove(SELECT_CLASS_NAME));
+              responseBtns.forEach((btn) => {
+                btn.classList.remove(SELECT_CLASS_NAME);
+              });
               selection = null;
               selectionIdx = null;
+              disableOkButton();
 
               if (numberOfErrors >= 2) {
                 responseBtns[taskStore().correctResponseIdx].style.animation = 'pulse 2s infinite';
               }
             } else {
+              PageAudioHandler.stopAndDisconnectNode(true);
               e.stopPropagation(); // prevents jspsych from disabling the buttons in the next trial
               jsPsych.finishTrial();
             }
@@ -389,6 +457,7 @@ export const stimulus = (trial?: StimulusType) => {
 
       if (trialType === 'test-dimensions') {
         // cards should give feedback during test dimensions block
+        isFeedbackPlaying = false;
         const practiceBtns = Array.from(jspsychButtonContainer.children)
           .map((btnDiv) => btnDiv.firstChild)
           .filter((btn) => !!btn) as HTMLButtonElement[];
@@ -396,18 +465,19 @@ export const stimulus = (trial?: StimulusType) => {
         practiceBtns.forEach((card, i) => {
           const eventType = isTouchScreen ? 'touchend' : 'click';
 
-          card.addEventListener(eventType, (e) => {
+          card.addEventListener(eventType, (_e) => {
             handleButtonFeedback(card, practiceBtns, false, i, 'feedbackGoodJob');
           });
         });
       }
+
+      displayDebugInfo(stimulus);
     },
-    on_finish: (data: any) => {
+    on_finish: (_data: unknown) => {
       PageAudioHandler.stopAndDisconnectNode();
       currentTrialId = '';
 
       const stim = trial || taskStore().nextStimulus;
-      const choices = taskStore().choices;
       const endTime = performance.now();
       const cat = taskStore().runCat;
 
@@ -417,7 +487,7 @@ export const stimulus = (trial?: StimulusType) => {
       // Always need to write correct key because of firekit.
       // TODO: Discuss with ROAR team to remove this check
       if (stim.assessmentStage !== 'instructions') {
-        let isCorrect;
+        let isCorrect: boolean;
         if (stim.trialType === 'test-dimensions') {
           // if no incorrect answers were clicked, that trial is correct
           isCorrect = incorrectPracticeResponses.length === 0;
@@ -470,7 +540,7 @@ export const stimulus = (trial?: StimulusType) => {
         }
         // if heavy instructions is true, show data quality screen before ending
         if (taskStore().numIncorrect >= taskStore().maxIncorrect && !taskStore().heavyInstructions && !cat) {
-          finishExperiment();
+          finishTaskEarly('errorOut');
         }
 
         if (stim.trialType !== 'something-same-1' && stim.trialType !== 'instructions') {
@@ -482,7 +552,7 @@ export const stimulus = (trial?: StimulusType) => {
           shouldTerminateCat();
           const allSequentialTrials = taskStore().sequentialTrials;
           const nextTrials = allSequentialTrials.filter((trial: StimulusType) => {
-            return trial.trialNumber === stim.trialNumber && trial.trialType === stim.trialType;
+            return trial.trialNumber === stim.trialNumber && trial.block_index === stim.block_index;
           });
 
           selectNextSequentialTrial(nextTrials);

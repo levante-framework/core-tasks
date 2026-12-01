@@ -1,10 +1,10 @@
-import { jsPsych } from '../../taskSetup';
 import cloneDeep from 'lodash/cloneDeep';
 import _mapValues from 'lodash/mapValues';
 import { taskStore } from '../../../taskStore';
-import { recordCompletion } from './recordCompletion';
 import { Logger } from '../../../utils/logger';
-import { finishExperiment } from '../trials';
+import { jsPsych } from '../../taskSetup';
+import { finishTaskEarly } from '../trials';
+import { recordCompletion } from './recordCompletion';
 
 /**
  * This function calculates computed scores given raw scores for each subtask.
@@ -95,66 +95,102 @@ export const computedScoreCallback = (rawScores: Record<string, any>) => {
  * @param {*} demographic_data
  * @returns {*} normedScores
  */
-// eslint-disable-next-line no-unused-vars
 export const normedScoreCallback = (computedScores: any) => {
   // TODO: Add table lookup after norms have been collected and established.
   return Object.fromEntries(Object.entries(computedScores).map(([key, val]) => [key, val]));
 };
 
+// `jsPsych` is a module-level singleton that is reused across task launches (the bundle is
+// imported once and cached). Each `initTrialSaving` call wraps the existing lifecycle hooks, so
+// without resetting them first every previous launch's handler stays attached and keeps writing
+// to its own `config.firekit`. When a child starts a new task before the previous run is closed,
+// this fans each trial out to every still-open run and marks them all completed together.
+// We capture jsPsych's original (clean) handlers on the first call and reset to them on every
+// subsequent call, so each launch chains onto a baseline that only targets the current run.
+let baseHandlersCaptured = false;
+let baseOnFinish: any;
+let baseOnTrialFinish: any;
+let baseOnDataUpdate: any;
+
 export const initTrialSaving = (config: Record<string, any>) => {
+  // Workaround: `opts` is declared private on JsPsych, so we cast to `any` to read and
+  // reset the lifecycle hooks it holds, which the public API doesn't expose.
+  const opts = (jsPsych as any).opts;
+
   if (config.displayElement) {
-    // @ts-ignore
-    jsPsych.opts.display_element = config.display_element;
+    opts.display_element = config.display_element;
   }
+
+  if (!baseHandlersCaptured) {
+    baseOnFinish = opts.on_finish;
+    baseOnTrialFinish = opts.on_trial_finish;
+    baseOnDataUpdate = opts.on_data_update;
+    baseHandlersCaptured = true;
+  }
+
+  // Discard any handlers left over from a previous launch before re-wiring this run.
+  opts.on_finish = baseOnFinish;
+  opts.on_trial_finish = baseOnTrialFinish;
+  opts.on_data_update = baseOnDataUpdate;
 
   // Extend jsPsych's on_finish and on_data_update lifecycle functions to mark the
   // run as completed and write data to Firestore, respectively.
   const extend = (fn: Function, code: Function) =>
     function () {
-      // eslint-disable-next-line prefer-rest-params
       fn.apply(fn, arguments);
-      // eslint-disable-next-line prefer-rest-params
       code.apply(fn, arguments);
     };
 
-  // @ts-ignore
-  jsPsych.opts.on_finish = extend(jsPsych.opts.on_finish, () => {
-    // Add finishing metadata to run doc
-    // const finishingMetadata = {}
-    // const { maxTimeReached, numIncorrect, maxIncorrect } = taskStore();
-
-    // if (maxTimeReached) {
-    //   finishingMetadata.reasonTaskEnded = 'Max Time'
-    // } else if (numIncorrect >= maxIncorrect) {
-    //   finishingMetadata.reasonTaskEnded = 'Max Incorrect Trials'
-    // } else {
-    //   finishingMetadata.reasonTaskEnded = 'Completed Task'
-    // }
-
-    // config.firekit.finishRun(finishingMetadata);
-
-    if (!taskStore().demoMode) {
+  opts.on_finish = extend(opts.on_finish, () => {
+    if (taskStore().taskAborted) {
+      if (config.firekit) {
+        config.firekit.updateStopReason(taskStore().effectiveStoppingRule);
+      }
+    } else if (!taskStore().demoMode && config.firekit) {
       config.firekit.finishRun();
     }
   });
 
-  // @ts-ignore
-  jsPsych.opts.on_trial_finish = extend(jsPsych.opts.on_trial_finish, () => {
+  opts.on_trial_finish = extend(opts.on_trial_finish, () => {
     if (taskStore().maxTimeReached) {
-      finishExperiment();
+      finishTaskEarly('timeOut');
     }
 
     // record completion at 80%
-    if (taskStore().testTrialCount >= taskStore().totalTestTrials * 0.8) {
+    if (
+      taskStore().testTrialCount >= taskStore().totalTestTrials * 0.8 &&
+      taskStore().effectiveStoppingRule === 'taskAbort'
+    ) {
       recordCompletion(config);
+
+      const logger = Logger.getInstance();
+      logger.capture('80% completion threshold reached', {
+        taskName: taskStore().task,
+        taskFinished: taskStore().taskComplete,
+      });
+
+      taskStore('effectiveStoppingRule', 'sufficientTrials');
+      config.firekit?.updateStopReason(taskStore().effectiveStoppingRule);
     }
 
     taskStore('totalTrialCount', taskStore().totalTrialCount + 1);
+
+    if (taskStore().inputCapability) {
+      let inputType: string | undefined;
+      if (taskStore().inputCapability.mouse) {
+        inputType = 'mouse/keyboard';
+      } else if (taskStore().inputCapability.touch) {
+        inputType = 'touch';
+      }
+
+      jsPsych.data.addDataToLastTrial({
+        inputType: inputType,
+      });
+    }
   });
 
-  // @ts-ignore
-  jsPsych.opts.on_data_update = extend(jsPsych.opts.on_data_update, (data) => {
-    if (data.save_trial && !taskStore().demoMode) {
+  opts.on_data_update = extend(opts.on_data_update, (data: any) => {
+    if (data.save_trial && !taskStore().demoMode && config.firekit) {
       // save_trial is a flag that indicates whether the trial should
       // be saved to Firestore. No point in writing it to the db.
       // creating a deep copy to prevent modifying of original data
@@ -175,7 +211,7 @@ export const initTrialSaving = (config: Record<string, any>) => {
       } else {
         config.firekit.writeTrial(dataCopy).catch((error: any) => {
           delete dataCopy.stimulus; // remove stimulus from data to avoid logging large html elements
-          Logger.getInstance().capture('Error writing trial to Firestore', { error: error, data: dataCopy });
+          Logger.getInstance().error(error, { source: 'writeTrial', data: dataCopy });
         });
       }
     }

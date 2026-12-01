@@ -1,13 +1,20 @@
 import jsPsychCorsiBlocks from '@jspsych-contrib/plugin-corsi-blocks';
-import { createGrid, generateRandomSequence, enableBlock, disableBlock } from '../helpers/grid';
-import { jsPsych } from '../../taskSetup';
 import _isEqual from 'lodash/isEqual';
-import { finishExperiment } from '../../shared/trials';
-import { mediaAssets } from '../../..';
-import { getMemoryGameType } from '../helpers/getMemoryGameType';
-import { getMemoryGamePrompt } from '../helpers/getMemoryGamePrompt';
-import { setupReplayAudio, PageAudioHandler, replayButtonSvg, PageStateHandler } from '../../shared/helpers';
 import { taskStore } from '../../../taskStore';
+import {
+  addExperimenterButtons,
+  camelToKebab,
+  getParticipantUtilityButtonsHtml,
+  PageAudioHandler,
+  PageStateHandler,
+  setupFullscreenButton,
+  setupReplayAudio,
+} from '../../shared/helpers';
+import { finishTaskEarly } from '../../shared/trials';
+import { jsPsych } from '../../taskSetup';
+import { createGrid, disableBlock, enableBlock, generateRandomSequence } from '../helpers/grid';
+import { resolveMemoryGamePrompt } from '../helpers/resolveMemoryGamePrompt';
+import { getMemoryGameType } from '../helpers/utils';
 
 type CorsiBlocksArgs = {
   mode: 'display' | 'input';
@@ -16,7 +23,7 @@ type CorsiBlocksArgs = {
   resetSeq?: boolean;
   customSeqLength?: number;
   animation?: 'pulse' | 'cursor';
-  prompt?: string; // a custom audio cue/text prompt for the trial
+  prompt?: string; // the trial's audio cue/text prompt, from its corpus row
 };
 
 const x = 20;
@@ -27,22 +34,31 @@ let sequenceLength = 2;
 let generatedSequence: number[] | null;
 let selectedCoordinates: [number, number][] = [];
 let numCorrect = 0;
+let timeoutIDs: Array<NodeJS.Timeout | number> = [];
 const HIGHLIGHT_COLOR = '#8CAEDF';
 const INCORRECT_COLOR = '#f00';
+const correctStreakToIncrementSequence = 2; // increment sequence length after this many correct in a row
+let backwardsStartingSequenceLength = 2; // reset to this sequence length when starting the backward phase
 
-// edit this list to change the audio cues/prompts for downex practice trials (in reverse order)
-const downexPracticeAudioCues = [
-  'memoryGameInstruct9Downex',
-  'memoryGameInstruct7Downex',
-  'memoryGameInstruct9Downex',
-  'memoryGameInstruct7Downex',
-  'memoryGameInstruct8Downex',
-  'memoryGameInstruct7Downex',
-  'memoryGameInstruct5Downex',
-  'memoryGameInstruct4Downex',
-  'memoryGameInstruct3Downex',
-  'memoryGameInstruct2Downex',
-];
+// the audio cue/text prompt played on a display or input trial
+function getCue(prompt?: string) {
+  return prompt ? resolveMemoryGamePrompt(prompt) : '';
+}
+
+/**
+ * Reset all module-level state so a new run in the same SPA session doesn't inherit the previous run's sequence length or streak.
+ */
+export function resetMemoryGameState() {
+  sequenceLength = 2;
+  numCorrect = 0;
+  backwardsStartingSequenceLength = 2;
+  generatedSequence = null;
+  selectedCoordinates = [];
+  timeoutIDs.forEach((id) => {
+    clearTimeout(id);
+  });
+  timeoutIDs = [];
+}
 
 // play audio cue
 export function setUpAudio(
@@ -51,17 +67,18 @@ export function setUpAudio(
   cue: string,
   mode?: 'display' | 'input',
 ) {
-  // add replay button
+  // add replay + fullscreen participant controls
   if (mode === 'input') {
-    const replayButton = document.createElement('button');
-    replayButton.innerHTML = replayButtonSvg;
-    replayButton.id = 'replay-btn-revisited';
-    replayButton.classList.add('replay');
+    const wrap = document.createElement('div');
+    wrap.innerHTML = getParticipantUtilityButtonsHtml('replay-btn-revisited');
+    const participantContainer = wrap.firstElementChild as HTMLElement;
+    contentWrapper.insertBefore(participantContainer, prompt);
+    const replayButton = participantContainer.querySelector('#replay-btn-revisited') as HTMLButtonElement;
     replayButton.disabled = true;
-    contentWrapper.insertBefore(replayButton, prompt);
+    addExperimenterButtons();
+    setupFullscreenButton();
   }
 
-  const audioFile = mediaAssets.audio[cue];
   const audioConfig: AudioConfigType = {
     restrictRepetition: {
       enabled: true,
@@ -76,7 +93,7 @@ export function setUpAudio(
     },
   };
 
-  PageAudioHandler.playAudio(audioFile, audioConfig);
+  PageAudioHandler.playAudio(cue, audioConfig);
 }
 
 // This function produces both the display and input trials for the corsi blocks
@@ -89,6 +106,8 @@ export function getCorsiBlocks({
   animation,
   prompt,
 }: CorsiBlocksArgs) {
+  let playedCue = '';
+
   return {
     type: jsPsychCorsiBlocks,
     sequence: () => {
@@ -152,23 +171,17 @@ export function getCorsiBlocks({
         return 500;
       }
 
-      let cue;
-      const defaultCue = getMemoryGamePrompt(mode, reverse);
-
-      // downex practice trials have custom audio cues
-      if (taskStore().heavyInstructions && !reverse && isPractice) {
-        cue = downexPracticeAudioCues[downexPracticeAudioCues.length - 1] || defaultCue;
-      } else {
-        cue = defaultCue;
-      }
+      const cue = getCue(prompt);
 
       // get the pre-assigned prompt duration values from task store
-      const displayPromptDurations = taskStore().displayPromptDurations;
+      const displayPromptDurations: Record<string, number> = taskStore().displayPromptDurations;
+      const durationSec = displayPromptDurations[cue];
+      const durationMs = durationSec != null && Number.isFinite(durationSec) ? durationSec * 1000 : 3000;
 
-      return displayPromptDurations[cue as keyof typeof displayPromptDurations] * 1000;
+      return durationMs;
     },
     on_load: () => {
-      doOnLoad(mode, isPractice, reverse, animation, prompt);
+      playedCue = doOnLoad(mode, isPractice, reverse, animation, prompt);
     },
     on_finish: (data: any) => {
       PageAudioHandler.stopAndDisconnectNode();
@@ -177,12 +190,7 @@ export function getCorsiBlocks({
         audioButtonPresses: PageAudioHandler.replayPresses,
       });
 
-      if (resetSeq) {
-        sequenceLength = 2;
-      }
-
       const gridSize = taskStore().gridSize;
-      const heavyInstructions = taskStore().heavyInstructions;
 
       // save itemUid for data analysis
       const itemUid =
@@ -200,17 +208,27 @@ export function getCorsiBlocks({
           corpusTrialType: getMemoryGameType(mode, reverse, gridSize),
           responseLocation: data.response,
           itemUid: itemUid,
-          audioFile: reverse ? 'memory-game-backward-prompt' : 'memory-game-input',
+          audioFile: camelToKebab(playedCue),
         });
         taskStore('isCorrect', data.correct);
 
         if (data.correct && !isPractice) {
           numCorrect++;
 
-          if (numCorrect === 3 && !customSeqLength) {
+          if (numCorrect === correctStreakToIncrementSequence && !customSeqLength) {
             sequenceLength++;
             numCorrect = 0;
           }
+        }
+
+        // start backwards at sequence length 3 only if child cleared seq length 3 in forward block
+        if (sequenceLength > 3 && backwardsStartingSequenceLength === 2) {
+          backwardsStartingSequenceLength = 3;
+        }
+
+        if (resetSeq) {
+          sequenceLength = backwardsStartingSequenceLength;
+          numCorrect = 0;
         }
 
         if (!data.correct && !isPractice) {
@@ -220,20 +238,20 @@ export function getCorsiBlocks({
 
         if (taskStore().numIncorrect === taskStore().maxIncorrect) {
           if (reverse) {
-            finishExperiment();
+            finishTaskEarly('errorOut');
           } else {
-            sequenceLength = 2;
+            sequenceLength = backwardsStartingSequenceLength;
             // update total trials to account for skipped forward block
-            taskStore('testTrialCount', 21);
+            taskStore('testTrialCount', taskStore().forwardTestTrialCount);
           }
         }
 
         selectedCoordinates = [];
 
-        const numOfBlocks = taskStore().numOfBlocks;
-
         if (!isPractice) {
-          timeoutIDs.forEach((id) => clearTimeout(id));
+          timeoutIDs.forEach((id) => {
+            clearTimeout(id);
+          });
           timeoutIDs = [];
 
           taskStore.transact('testTrialCount', (oldVal: number) => oldVal + 1);
@@ -241,14 +259,15 @@ export function getCorsiBlocks({
       } else {
         jsPsych.data.addDataToLastTrial({
           correct: false, // default to false for display trials. Firekit requires this field to be non null.
-          audioFile: 'memory-game-display',
+          audioFile: camelToKebab(playedCue),
         });
       }
     },
   };
 }
 
-let timeoutIDs: Array<NodeJS.Timeout | number> = [];
+// counts input trials so e2e tests can tell a new trial from the previous one
+let cypressInputTrialNumber = 0;
 
 function doOnLoad(
   mode: 'display' | 'input',
@@ -381,8 +400,15 @@ function doOnLoad(
         if (!isPractice) {
           // Avoid stacking timeouts
           if (timeoutIDs.length) {
-            timeoutIDs.forEach((id) => clearTimeout(id));
+            timeoutIDs.forEach((id) => {
+              clearTimeout(id);
+            });
             timeoutIDs = [];
+          }
+
+          const toast = document.getElementById('lev-toast-default') as HTMLDivElement;
+          if (toast) {
+            toast.classList.remove('show');
           }
 
           // start a timer for toast notification
@@ -402,11 +428,14 @@ function doOnLoad(
       });
 
       if (window.Cypress && generatedSequence !== null) {
-        const cypressData = {
-          correctAnswer: generatedSequence,
+        // the sequence the input trial expects (reversed for backward trials), plus details for e2e assertions
+        window.cypressData = {
+          correctAnswer: reverse ? [...generatedSequence].reverse() : generatedSequence,
+          isPractice,
+          reverse,
+          numOfBlocks: blocks.length,
+          inputTrialNumber: ++cypressInputTrialNumber,
         };
-
-        window.cypressData = cypressData;
       }
     }
   });
@@ -417,16 +446,7 @@ function doOnLoad(
   promptContainer.classList.add('lev-row-container', 'instruction');
   const promptElement = document.createElement('p');
 
-  const defaultCue = getMemoryGamePrompt(mode, reverse);
-
-  let cue;
-
-  // downex practice trials have custom audio cues
-  if (taskStore().heavyInstructions && !reverse && isPractice) {
-    cue = prompt || downexPracticeAudioCues.pop() || defaultCue;
-  } else {
-    cue = defaultCue;
-  }
+  const cue = getCue(prompt);
 
   promptElement.textContent = t[cue];
 
@@ -440,4 +460,6 @@ function doOnLoad(
   contentWrapper.insertBefore(promptContainer, corsiBlocksHTML);
 
   setUpAudio(contentWrapper, promptContainer, cue, mode);
+
+  return cue;
 }

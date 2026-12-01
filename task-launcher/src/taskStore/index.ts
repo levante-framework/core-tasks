@@ -1,5 +1,5 @@
 import store from 'store2';
-import { InputCapability } from '../utils/detectInput';
+import type { InputCapability } from '../utils/detectInput';
 
 /**
  * @typedef {Object} TaskStore
@@ -24,8 +24,15 @@ import { InputCapability } from '../utils/detectInput';
  * @property {number} maxTime - Time limit set for the task.
  * @property {number} startTime - Time at which the task started.
  * @property {boolean} taskComplete - Whether the task has ended - if true, the user should return to dashboard.
+ * @property {'timeOut' | 'errorOut' | 'earlyCompletion' | 'taskAbort' | 'sufficientTrials' | 'experimenterExit'} effectiveStoppingRule - Why the task finished.
  * @property {Object} assetsPerTask - Object containing list of assets belonging to each task.
  * @property {boolean} demoMode - Whether the task is running in demo mode (no interaction with Firestore), default is false.
+ * @property {boolean} debug - Shows theta estimate on the screen for cat debugging when enabled.
+ * @property {boolean} showAudioKeys - When true, displays audio keys on screen for debugging.
+ * @property {boolean} experimenterButtons - When true, experimenter utility controls (pause, exit) are available. Defaults on unless a variant sets experimenterButtons to false, and only for the younger-instructions path (age <= 4 or heavyInstructions).
+ * @property {boolean} taskAborted - Whether the task was exited via the experimenter exit button or aborted by the dashboard, default is false.
+ * @property {boolean} experimenterExitConfirmed - True after Yes is accepted, so a double tap cannot end the run twice. Cleared on the next setTaskStore and when the exit dialog opens again.
+ * @property {boolean} bubblePractice - When true, run the bubble popping practice in the intro task. setSharedConfig turns this off when bubblePracticeAgeLimit is set and age is not below it.
  * @property {number} currentCatBlock - The current block number to select trials from in a CAT.
  * @property {number[]} blockThresholds - Array of theta thresholds.
  * @property {number} totalTrialCount - Total number of trials, including practice and instructions.
@@ -36,6 +43,17 @@ import { InputCapability } from '../utils/detectInput';
  * @property {Object} translations - Object containing the translations.
  * @property {Object} nextStimulus - Object containing the next stimulus.
  * @property {boolean} testPhase - True if not running practice/instruction trial
+ * @property {any} taskTimer - The timer ID for the task, stored here so the task can be paused.
+ * @property {number} taskTimerPausedMs - Cumulative ms excluded from max-time while experimenter pause is active.
+ * @property {number|null} taskTimerPauseBeganAt - Wall time when the current experimenter pause began, or null.
+ * @property {boolean} isPaused - Whether the task is paused, default is false.
+ * @property {number} catBlockTimeLimitMs - Per-block time budget for multi-block CAT tasks (maxTime / effectiveBlockCount).
+ * @property {number|null} catBlockStartElapsedMs - Task elapsed ms when the current CAT block timer started, or null.
+ * @property {number} currentTrialTimeoutId - Timeout ID for the current trial.
+ * @property {number} currentTrialTimeLimitMs - Time limit for the current trial.
+ * @property {NodeJS.Timeout|null} staggerTimeout - Timeout ID for the staggered buttons animation.
+ * @property {NodeJS.Timeout|null} replayEnableTimeout - Timeout ID for enabling the replay button after the staggered buttons animation is complete.
+ * @property {NodeJS.Timeout[]|null} animationTimeouts - Timeout IDs for any animations scheduled this trial.
  * ------- AFC and SDS only -------
  * @property {string} target - Target item.
  * @property {Array} choices - List of choices.
@@ -61,7 +79,8 @@ import { InputCapability } from '../utils/detectInput';
  * @property {Object} inputCapability - Object containing the input capability of the user's device.
  * --------- ToM only ---------
  * @property {Array} previousChoices - Array containing previously randomized order of choices for the current block.
- * @property {number} currentStoryGroup - The current story group to select trials from in the ToM CAT..
+ * @property {number} currentStoryGroup - The current story group to select trials from in the ToM CAT.
+ * @property {Object} currentStoryBranch - The current story branch to select trials from in the ToM CAT.
  * ------- SDS only -------
  * @property {StimulusType[]} sequentialTrials - Should be run sequentially in blocks by trial number in an SDS CAT.
  * @property {number} version - A version number for the task, default is 1. Can be used as a feature flag.
@@ -82,7 +101,6 @@ export type TaskStoreDataType = {
   userMetadata: {
     age: number;
   } & Record<string, any>;
-  inferenceNumStories?: number; // FIXME: Remove
   numberOfStories: number;
   cat: boolean;
   heavyInstructions: boolean;
@@ -91,11 +109,21 @@ export type TaskStoreDataType = {
   language?: string;
   maxTime?: number;
   demoMode: boolean;
+  experimenterButtons: boolean;
+  showAudioKeys: boolean;
+  debug: boolean;
+  bubblePractice: boolean;
   version: number;
   currentCatBlock?: number;
   blockThresholds?: number[];
   displayPromptDurations: Record<string, number>;
   inputCapability?: InputCapability;
+  taskTimer: any;
+  taskTimerPausedMs?: number;
+  taskTimerPauseBeganAt?: number | null;
+  isPaused: boolean;
+  currentTrialTimeoutId?: number;
+  currentTrialTimeLimitMs?: number | null;
 };
 
 /**
@@ -106,6 +134,8 @@ export type TaskStoreDataType = {
 export const taskStore = store.page.namespace('taskStore');
 
 export const setTaskStore = (config: TaskStoreDataType) => {
+  const effectiveHeavyInstructions = config.heavyInstructions || config.userMetadata.age <= 4;
+
   taskStore({
     itemSelect: 'mfi',
     trialNumSubtask: 0,
@@ -125,9 +155,7 @@ export const setTaskStore = (config: TaskStoreDataType) => {
     maxIncorrect: config.maxIncorrect,
     keyHelpers: config.keyHelpers,
     runCat: config.cat,
-    heavyInstructions:
-      (config.heavyInstructions || config.userMetadata.age <= 4) &&
-      (config.language?.toLowerCase().startsWith('en') ?? false),
+    heavyInstructions: effectiveHeavyInstructions,
     semThreshold: config.semThreshold,
     startingTheta: config.startingTheta,
     storeItemId: config.storeItemId,
@@ -138,17 +166,30 @@ export const setTaskStore = (config: TaskStoreDataType) => {
     gridSize: config.userMetadata.age > 4 ? 3 : 2,
     maxTimeReached: false,
     taskComplete: false,
+    effectiveStoppingRule: 'taskAbort', // start this as task abort, overwrite later if there is a valid task ending
     stimulus: 'heart',
     stimulusSide: 'left',
     stimulusPosition: 0,
     isCorrect: false,
-    inferenceNumStories: config.inferenceNumStories,
     numberOfStories: config.numberOfStories,
     testPhase: false,
     maxTime: config.maxTime,
     demoMode: config.demoMode,
+    experimenterButtons: config.experimenterButtons && effectiveHeavyInstructions,
+    taskAborted: false,
+    experimenterExitConfirmed: false,
+    showAudioKeys: config.showAudioKeys,
+    debug: config.debug,
+    bubblePractice: config.bubblePractice,
     version: config.version || 1,
     currentStoryGroup: 0,
+    currentStoryBranch: null,
+    taskTimer: null,
+    taskTimerPausedMs: 0,
+    taskTimerPauseBeganAt: null,
+    isPaused: false,
+    catBlockTimeLimitMs: 0,
+    catBlockStartElapsedMs: null,
   });
 };
 

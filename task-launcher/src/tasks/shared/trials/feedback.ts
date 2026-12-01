@@ -1,59 +1,67 @@
 import jsPsychHtmlMultiResponse from '@jspsych-contrib/plugin-html-multi-response';
 import { mediaAssets } from '../../..';
-import { PageAudioHandler } from '../helpers';
 import { taskStore } from '../../../taskStore';
-import { enableOkButton } from '../helpers/enableButtons';
+import { camelize, PageAudioHandler } from '../helpers';
 
-// isPractice parameter is for tasks that don't have a corpus (e.g. memory game)
+/**
+ * What a feedback screen shows for one outcome: prompts play in order, the first shown above the image
+ * and the rest below it. Tasks with feedback rows in their corpus pass these from the row.
+ */
+export type FeedbackContent = { prompts: string[]; image?: string };
+
+/**
+ * A practice feedback screen with a Continue button, for the outcome of the trial before it.
+ *
+ * Tasks without feedback rows use the defaults: a smiling face with promptOnCorrect, or a sad face with
+ * "not quite right" followed by promptOnIncorrect. Tasks with feedback rows pass corpusContent instead;
+ * an outcome it leaves out falls back to the defaults.
+ */
 export const feedback = (
   isPractice = false,
-  correctFeedbackAudioKey: string,
-  inCorrectFeedbackAudioKey: string,
-  showPrompt: boolean = false,
+  promptOnIncorrect?: string,
+  promptOnCorrect = 'feedbackCorrect',
+  corpusContent?: { correct?: FeedbackContent; incorrect?: FeedbackContent },
 ) => {
+  // Guards against the chained prompt audio bleeding into the next trial when
+  // the user clicks Continue before the first feedback audio finishes playing.
+  // stopAndDisconnectNode() in on_finish calls stop(), which fires onended.
+  let trialFinished = false;
+
+  const getContent = (isCorrect: boolean): Required<FeedbackContent> => {
+    const fromCorpus = isCorrect ? corpusContent?.correct : corpusContent?.incorrect;
+    const defaults = isCorrect
+      ? { prompts: [promptOnCorrect], image: 'smilingFace@2x' }
+      : { prompts: ['feedbackNotQuiteRight', ...(promptOnIncorrect ? [promptOnIncorrect] : [])], image: 'sadFace@2x' };
+    return {
+      prompts: fromCorpus?.prompts.length ? fromCorpus.prompts : defaults.prompts,
+      image: fromCorpus?.image || defaults.image,
+    };
+  };
+
   return {
     timeline: [
       {
         type: jsPsychHtmlMultiResponse,
         stimulus: () => {
           const t = taskStore().translations;
-          const isCorrect = taskStore().isCorrect;
-          const imageUrl = isCorrect ? mediaAssets.images['smilingFace@2x'] : mediaAssets.images['sadFace@2x'];
-          let promptOnIncorrect; // prompt displayed at bottom if incorrect, differs by task
-
-          switch (taskStore().task) {
-            case 'same-different-selection':
-              promptOnIncorrect = t.sds2matchPrompt1;
-              break;
-            case 'memory-game':
-              if (inCorrectFeedbackAudioKey.toUpperCase().includes('BACKWARD')) {
-                promptOnIncorrect = t.memoryGameBackwardPrompt;
-              } else {
-                promptOnIncorrect = t.memoryGameForwardPrompt;
-              }
-              break;
-            case 'egma-math':
-              promptOnIncorrect = t.numberLineSliderPrompt1;
-              break;
-            default:
-              promptOnIncorrect = '';
-          }
+          const { prompts, image } = getContent(Boolean(taskStore().isCorrect));
+          const [mainPrompt, ...followUpPrompts] = prompts;
+          const imageUrl = mediaAssets.images[image];
 
           return `<div class="lev-stimulus-container">
                             <div class="lev-row-container instruction">
-                                <p>${isCorrect ? t.feedbackCorrect : t.feedbackNotQuiteRight}</p>
+                                <p>${t[camelize(mainPrompt)]}</p>
                             </div>
                             <div class="lev-stim-content">
                                 <img src=${imageUrl} alt="Image not loading: ${imageUrl}. Please continue the task."'/>
                             </div>
-                    
-                            ${
-                              isCorrect || !showPrompt
-                                ? ''
-                                : `<div class="lev-row-container instruction"'>
-                                <p>${promptOnIncorrect}</p>
-                              </div>`
-                            }
+                            ${followUpPrompts
+                              .map(
+                                (prompt) => `<div class="lev-row-container instruction"'>
+                                <p>${t[camelize(prompt)]}</p>
+                              </div>`,
+                              )
+                              .join('')}
                         </div>`;
         },
         button_choices: ['Continue'],
@@ -64,22 +72,26 @@ export const feedback = (
           return `<button class="primary">${t.continueButtonText}</button>`;
         },
         on_load: () => {
-          const isCorrect = taskStore().isCorrect;
-          const stimulusPath = isCorrect
-            ? mediaAssets.audio[correctFeedbackAudioKey]
-            : mediaAssets.audio[inCorrectFeedbackAudioKey];
+          trialFinished = false;
+          const { prompts } = getContent(Boolean(taskStore().isCorrect));
 
-          const audioConfig: AudioConfigType = {
-            restrictRepetition: {
-              enabled: false,
-              maxRepetitions: 2,
-            },
+          // play the prompts one after another, stopping if the child continues first
+          const playPrompt = (index: number) => {
+            PageAudioHandler.playAudio(prompts[index] || 'nullAudio', {
+              restrictRepetition: {
+                enabled: false,
+              },
+              onEnded: () => {
+                if (!trialFinished && index + 1 < prompts.length) playPrompt(index + 1);
+              },
+            });
           };
 
           PageAudioHandler.stopAndDisconnectNode();
-          PageAudioHandler.playAudio(stimulusPath || mediaAssets.audio.nullAudio, audioConfig);
+          playPrompt(0);
         },
         on_finish: () => {
+          trialFinished = true;
           PageAudioHandler.stopAndDisconnectNode();
         },
       },

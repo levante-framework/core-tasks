@@ -1,7 +1,16 @@
 import jsPsychHtmlMultiResponse from '@jspsych-contrib/plugin-html-multi-response';
 import { mediaAssets } from '../../..';
-import { replayButtonSvg, PageStateHandler, setupReplayAudio, PageAudioHandler, camelize } from '../helpers';
 import { taskStore } from '../../../taskStore';
+import {
+  addExperimenterButtons,
+  camelize,
+  enableOkButton,
+  getParticipantUtilityButtonsHtml,
+  PageAudioHandler,
+  PageStateHandler,
+  setupFullscreenButton,
+  setupReplayAudio,
+} from '../helpers';
 import { pulseOkButton } from '../helpers/pulseOkButton';
 
 const replayButtonHtmlId = 'replay-btn-revisited';
@@ -28,12 +37,7 @@ export const practiceTransition = (getPrompt?: () => string, forceRun = false) =
           const promptText = t[camelize(textKey)];
 
           return `<div class="lev-stimulus-container">
-                  <button
-                    id="${replayButtonHtmlId}"
-                    class="replay"
-                  >
-                  ${replayButtonSvg}
-                  </button>
+                  ${getParticipantUtilityButtonsHtml(replayButtonHtmlId)}
                   <div class="lev-row-container instruction">
                     <p>${promptText}</p>
                   </div>
@@ -49,7 +53,7 @@ export const practiceTransition = (getPrompt?: () => string, forceRun = false) =
         button_choices: ['Continue'],
         button_html: () => {
           const t = taskStore().translations;
-          return `<button class="primary">${t.continueButtonText}</button>`;
+          return `<button class="primary" disabled>${t.continueButtonText}</button>`;
         },
         keyboard_choices: 'NO_KEYS',
         post_trial_gap: 350,
@@ -62,17 +66,19 @@ export const practiceTransition = (getPrompt?: () => string, forceRun = false) =
           const audioConfig: AudioConfigType = {
             restrictRepetition: {
               enabled: false,
-              maxRepetitions: 2,
             },
             onEnded: () => {
+              enableOkButton();
               pulseOkButton(3000, taskStore().totalTrialCount);
             },
           };
 
-          PageAudioHandler.playAudio(mediaAssets.audio[camelize(audioKey)], audioConfig);
+          PageAudioHandler.playAudio(audioKey, audioConfig);
 
           const pageStateHandler = new PageStateHandler(camelize(audioKey), true);
           setupReplayAudio(pageStateHandler);
+          addExperimenterButtons();
+          setupFullscreenButton();
         },
         on_finish: () => {
           PageAudioHandler.stopAndDisconnectNode();

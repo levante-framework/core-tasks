@@ -1,33 +1,33 @@
 import 'regenerator-runtime/runtime';
+import { taskStore } from '../../taskStore';
 // setup
 import {
-  initTrialSaving,
-  initTimeline,
-  createPreloadTrials,
-  prepareCorpus,
-  selectNItems,
-  getRealTrials,
-  batchTrials,
   batchMediaAssets,
+  batchTrials,
+  createPreloadTrials,
+  getRealTrials,
+  initTimeline,
+  initTrialSaving,
+  prepareCorpus,
+  reportCorpusValidationErrors,
+  selectNItems,
 } from '../shared/helpers';
-import { jsPsych, initializeCat, cat } from '../taskSetup';
+import { preloadSharedAudio } from '../shared/helpers/preloadSharedAudio';
 // trials
 import {
   afcStimulusTemplate,
-  exitFullscreen,
-  setupStimulus,
-  fixationOnly,
-  taskFinished,
   enterFullscreen,
-  finishExperiment,
+  exitFullscreen,
+  fixationOnly,
+  setupStimulus,
+  taskFinished,
 } from '../shared/trials';
+import { cat, initializeCat, jsPsych } from '../taskSetup';
 import { getLayoutConfig } from './helpers/config';
-import { taskStore } from '../../taskStore';
-import { preloadSharedAudio } from '../shared/helpers/preloadSharedAudio';
 
 export default function buildVocabTimeline(config: Record<string, any>, mediaAssets: MediaAssetsType) {
   initTrialSaving(config);
-  const initialTimeline = initTimeline(config, enterFullscreen, finishExperiment);
+  const initialTimeline = initTimeline(config, enterFullscreen);
   const corpus: StimulusType[] = taskStore().corpora.stimulus;
   const translations: Record<string, string> = taskStore().translations;
   const validationErrorMap: Record<string, string> = {};
@@ -43,11 +43,7 @@ export default function buildVocabTimeline(config: Record<string, any>, mediaAss
     }
   }
 
-  if (Object.keys(validationErrorMap).length) {
-    console.error('The following errors were found');
-    console.table(validationErrorMap);
-    throw new Error('Something went wrong. Please look in the console for error details');
-  }
+  reportCorpusValidationErrors(validationErrorMap);
 
   // organize media assets into batches for preloading
   const batchSize = 25;
@@ -122,7 +118,10 @@ export default function buildVocabTimeline(config: Record<string, any>, mediaAss
 
     // random set of unvalidated items at end
     const unnormedBlock = {
-      timeline: unnormedTrials.map((trial) => afcStimulusTemplate(trialConfig, trial)),
+      timeline: unnormedTrials.flatMap((trial) => [
+        { ...fixationOnly, stimulus: '' },
+        afcStimulusTemplate(trialConfig, trial),
+      ]),
     };
     timeline.push(unnormedBlock);
   } else {

@@ -1,8 +1,8 @@
 import {
-  validateLayoutConfig,
-  prepareChoices,
   DEFAULT_LAYOUT_CONFIG,
   mapDistractorsToString,
+  prepareChoices,
+  validateLayoutConfig,
 } from '../../shared/helpers';
 
 type GetConfigReturnType = {
@@ -39,6 +39,12 @@ export const getLayoutConfig = (
   } else {
     defaultConfig.classOverrides.buttonClassList = ['primary'];
   }
+
+  defaultConfig.animationTimeControl = stimulus.animationTimestamps?.length
+    ? 'timestamp'
+    : stimulus.animationAudioTriggers?.length
+      ? 'audio-file'
+      : null;
 
   const messages = validateLayoutConfig(defaultConfig, mediaAssets, translations, stimulus);
 

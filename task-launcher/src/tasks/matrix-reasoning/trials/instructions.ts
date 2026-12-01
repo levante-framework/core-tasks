@@ -1,20 +1,23 @@
 import jsPsychHtmlMultiResponse from '@jspsych-contrib/plugin-html-multi-response';
 import { mediaAssets } from '../../..';
-import {
-  PageStateHandler,
-  PageAudioHandler,
-  replayButtonSvg,
-  setupReplayAudio,
-  camelize,
-  addPracticeButtonListeners,
-  disableOkButton,
-} from '../../shared/helpers';
-import { isTouchScreen, jsPsych } from '../../taskSetup';
 import { taskStore } from '../../../taskStore';
-import { displaceAnimation, enableAllButtons, popAnimation } from '../../shared/helpers';
+import {
+  addExperimenterButtons,
+  addPracticeButtonListeners,
+  camelize,
+  disableOkButton,
+  displaceAnimation,
+  enableAllButtons,
+  enableOkButton,
+  getParticipantUtilityButtonsHtml,
+  PageAudioHandler,
+  PageStateHandler,
+  setupFullscreenButton,
+  setupReplayAudio,
+  shiftAnimation,
+} from '../../shared/helpers';
 import { pulseOkButton } from '../../shared/helpers/pulseOkButton';
-
-let startTime: number;
+import { isTouchScreen, jsPsych } from '../../taskSetup';
 
 export const instructionData = [
   {
@@ -24,7 +27,7 @@ export const instructionData = [
   },
 ];
 const replayButtonHtmlId = 'replay-btn-revisited';
-let audioEnabled = false; // disable audio if the trial has changed since the loop started - prevent overlapping audio
+let cycleId = 0; // disable audio if the trial has changed since the loop started - prevent overlapping audio
 
 export const instructions = instructionData.map((data) => {
   return {
@@ -33,12 +36,7 @@ export const instructions = instructionData.map((data) => {
       const t = taskStore().translations;
       const imageSrc = mediaAssets.images[data.image];
       return `<div class="lev-stimulus-container">
-                        <button
-                            id="${replayButtonHtmlId}"
-                            class="replay"
-                        >
-                            ${replayButtonSvg}
-                        </button>
+                        ${getParticipantUtilityButtonsHtml(replayButtonHtmlId)}
                         <div class="lev-row-container instruction-small">
                             <p>${t[data.prompt]}</p>
                         </div>
@@ -56,17 +54,27 @@ export const instructions = instructionData.map((data) => {
     button_html: () => {
       const t = taskStore().translations;
       return [
-        `<button class="primary">
+        `<button class="primary" disabled>
                 ${t[data.buttonText]}
             </button>`,
       ];
     },
     keyboard_choices: () => 'NO_KEYS',
     on_load: () => {
-      PageAudioHandler.playAudio(mediaAssets.audio[data.prompt]);
+      const audioConfig: AudioConfigType = {
+        restrictRepetition: {
+          enabled: true,
+          maxRepetitions: 2,
+        },
+        onEnded: enableOkButton,
+      };
+
+      PageAudioHandler.playAudio(data.prompt, audioConfig);
 
       const pageStateHandler = new PageStateHandler(data.prompt, true);
       setupReplayAudio(pageStateHandler);
+      addExperimenterButtons();
+      setupFullscreenButton();
     },
     on_finish: () => {
       PageAudioHandler.stopAndDisconnectNode();
@@ -82,7 +90,7 @@ export const instructions = instructionData.map((data) => {
 const downexData1 = {
   audio: [
     'matrix-reasoning-instruct1-part1-downex',
-    'matrix-reasoning-instruct1-part2-downex',
+    'matrix-reasoning-prompt1-part2-downex',
     'matrix-reasoning-instruct1-part3-downex',
     'matrix-reasoning-instruct1-part4-downex',
   ],
@@ -123,7 +131,7 @@ const textOnlyDownexInstructionData = [
 ];
 
 function enableOkBtn() {
-  const okButton: HTMLButtonElement | null = document.querySelector('.primary');
+  const okButton: HTMLButtonElement | null = document.querySelector('.primary:not(.exit-confirmation-choice)');
   if (okButton != null) {
     okButton.disabled = false;
   }
@@ -138,12 +146,7 @@ export const downexInstructions1 = {
     const itemText = downexData1.audio.map((file: string) => t[camelize(file)]).join(' ');
 
     return `<div class="lev-stimulus-container">
-                  <button
-                      id="${replayButtonHtmlId}"
-                      class="replay"
-                  >
-                      ${replayButtonSvg}
-                  </button>
+                  ${getParticipantUtilityButtonsHtml(replayButtonHtmlId)}
                   <div class="lev-row-container instruction-small">
                       <p>${itemText}</p>
                   </div>
@@ -179,7 +182,8 @@ export const downexInstructions1 = {
   },
   keyboard_choices: () => 'NO_KEYS',
   on_load: async () => {
-    startTime = performance.now();
+    addExperimenterButtons();
+    setupFullscreenButton();
 
     // set up replay audio
     const trialAudio = downexData1.audio;
@@ -187,6 +191,14 @@ export const downexInstructions1 = {
     const replayButton = document.getElementById(replayButtonHtmlId);
     if (replayButton) {
       replayButton.addEventListener('click', () => {
+        // clean up from previous animation
+        const animatedTarget = document.getElementById('animated-target');
+        if (animatedTarget) {
+          animatedTarget.remove();
+        }
+
+        target?.classList.remove('image-grayed-out');
+
         animateAndPlayAudio();
       });
     }
@@ -198,6 +210,9 @@ export const downexInstructions1 = {
     const target = document.getElementById('target');
 
     async function animateAndPlayAudio() {
+      cycleId++;
+      const thisCycleId = cycleId;
+
       // replay button should be disabled while animations are happening
       if (replayButton) {
         (replayButton as HTMLButtonElement).disabled = true;
@@ -214,24 +229,18 @@ export const downexInstructions1 = {
       disableOkButton();
 
       // set up animations
-      let itemsToAnimate = [target, buttons, stimImage];
+      let itemsToAnimate = [stimImage, buttons, target];
 
       const audioConfig: AudioConfigType = {
         restrictRepetition: {
           enabled: false,
-          maxRepetitions: 2,
         },
       };
 
       for (const [index, audioFile] of trialAudio.slice(0, -1).entries()) {
-        const audioUri = mediaAssets.audio[camelize(audioFile)] || mediaAssets.audio.nullAudio;
         const delay = index === 2 ? 2 : 0;
 
-        if (index === 0) {
-          audioEnabled = true;
-        }
-
-        if (!audioEnabled) {
+        if (thisCycleId !== cycleId || taskStore().isPaused) {
           break;
         }
 
@@ -242,22 +251,20 @@ export const downexInstructions1 = {
               setTimeout(() => resolve(), 2000);
             },
           };
-          itemsToAnimate = popAnimation(itemsToAnimate, `pulse 2s ${delay}s 2`) as any;
-          PageAudioHandler.playAudio(audioUri, configWithCallback);
+          itemsToAnimate = shiftAnimation(itemsToAnimate, `pulse 2s ${delay}s 2`) as any;
+          PageAudioHandler.playAudio(audioFile, configWithCallback);
         });
       }
 
-      const lastAudioUri =
-        mediaAssets.audio[camelize(trialAudio[trialAudio.length - 1])] || mediaAssets.audio.nullAudio;
+      const lastAudioKey = trialAudio[trialAudio.length - 1];
 
       // animate the target button to the center of stimImage
-      if (stimImage && target) {
+      if (stimImage && target && !taskStore().isPaused && thisCycleId === cycleId) {
         displaceAnimation(stimImage, target, 'origin', 0.5, 0.5, true);
 
         const lastAudioConfig: AudioConfigType = {
           restrictRepetition: {
             enabled: false,
-            maxRepetitions: 2,
           },
           onEnded: () => {
             enableOkBtn();
@@ -268,7 +275,10 @@ export const downexInstructions1 = {
           },
         };
 
-        setTimeout(() => PageAudioHandler.playAudio(lastAudioUri, lastAudioConfig), 5000);
+        setTimeout(
+          () => (!taskStore().isPaused ? PageAudioHandler.playAudio(lastAudioKey, lastAudioConfig) : null),
+          5000,
+        );
       } else {
         if (replayButton) {
           (replayButton as HTMLButtonElement).disabled = false;
@@ -280,7 +290,7 @@ export const downexInstructions1 = {
   },
   on_finish: () => {
     PageAudioHandler.stopAndDisconnectNode(); // stop ongoing audio
-    audioEnabled = false; // stop queued audio
+    cycleId++; // stop queued audio
 
     jsPsych.data.addDataToLastTrial({
       audioButtonPresses: PageAudioHandler.replayPresses,
@@ -298,12 +308,7 @@ const textOnlyDownexInstruction = textOnlyDownexInstructionData.map((data) => {
 
       return `
       <div class="lev-stimulus-container">
-        <button
-          id="${replayButtonHtmlId}"
-          class="replay"
-        >
-          ${replayButtonSvg}
-        </button>
+        ${getParticipantUtilityButtonsHtml(replayButtonHtmlId)}
         <div class="lev-row-container instruction">
           <p>${itemText}</p>
         </div>
@@ -321,7 +326,6 @@ const textOnlyDownexInstruction = textOnlyDownexInstructionData.map((data) => {
       const audioConfig: AudioConfigType = {
         restrictRepetition: {
           enabled: false,
-          maxRepetitions: 2,
         },
         onEnded: () => {
           enableOkBtn();
@@ -329,10 +333,12 @@ const textOnlyDownexInstruction = textOnlyDownexInstructionData.map((data) => {
         },
       };
 
-      PageAudioHandler.playAudio(mediaAssets.audio[camelize(data.audio)], audioConfig);
+      PageAudioHandler.playAudio(data.audio, audioConfig);
 
       const pageStateHandler = new PageStateHandler(data.audio, true);
       setupReplayAudio(pageStateHandler);
+      addExperimenterButtons();
+      setupFullscreenButton();
     },
     on_finish: () => {
       PageAudioHandler.stopAndDisconnectNode();
@@ -356,12 +362,7 @@ export const downexInstructions3 = {
     const itemText = downexData3.audio.map((file: string) => t[camelize(file)]).join(' ');
 
     return `<div class="lev-stimulus-container">
-                  <button
-                      id="${replayButtonHtmlId}"
-                      class="replay"
-                  >
-                      ${replayButtonSvg}
-                  </button>
+                  ${getParticipantUtilityButtonsHtml(replayButtonHtmlId)}
                   <div class="lev-row-container instruction-small">
                       <p>${itemText}</p>
                   </div>
@@ -378,9 +379,14 @@ export const downexInstructions3 = {
   prompt_above_buttons: true,
   button_choices: () => {
     const choices = downexData3.choices;
+    const correctChoice = downexData3.choices[1];
 
     return choices.map((choice) => {
       const imageUrl = mediaAssets.images[camelize(choice)];
+
+      if (window.Cypress && choice === correctChoice) {
+        return `<img src=${imageUrl} alt=${choice} class='correct' />`;
+      }
 
       return `<img src=${imageUrl} alt=${choice} />`;
     });
@@ -388,7 +394,8 @@ export const downexInstructions3 = {
   button_html: () => '<button class="image-matrix practice-btn"; disabled>%choice%</button>',
   keyboard_choices: () => 'NO_KEYS',
   on_load: async () => {
-    startTime = performance.now();
+    addExperimenterButtons();
+    setupFullscreenButton();
 
     // set up replay audio
     const trialAudio = downexData3.audio;
@@ -414,16 +421,21 @@ export const downexInstructions3 = {
       targetButton = buttons[targetImageIdx];
     }
 
-    function onCorrect() {
+    function onCorrect(onFeedbackEnded: () => void) {
       PageAudioHandler.stopAndDisconnectNode();
-      audioEnabled = false;
+      cycleId++;
 
-      PageAudioHandler.playAudio(mediaAssets.audio.feedbackRightOne);
+      PageAudioHandler.playAudio('feedbackRightOne', {
+        restrictRepetition: {
+          enabled: false,
+        },
+        onEnded: onFeedbackEnded,
+      });
     }
 
-    function onIncorrect() {
+    function onIncorrect(onFeedbackEnded: () => void) {
       PageAudioHandler.stopAndDisconnectNode();
-      audioEnabled = false;
+      cycleId++;
 
       if (targetButton) {
         targetButton.style.animation = 'none';
@@ -431,12 +443,20 @@ export const downexInstructions3 = {
         targetButton.style.animation = 'pulse 2s 0s 2';
       }
 
-      PageAudioHandler.playAudio(mediaAssets.audio.matrixReasoningFeedbackIncorrectDownex);
+      PageAudioHandler.playAudio('matrixReasoningFeedbackIncorrectDownex', {
+        restrictRepetition: {
+          enabled: false,
+        },
+        onEnded: onFeedbackEnded,
+      });
     }
 
     addPracticeButtonListeners(downexData3.choices[1], isTouchScreen, downexData3.choices, onCorrect, onIncorrect);
 
     async function animateAndPlayAudio() {
+      cycleId++;
+      const thisCycleId = cycleId;
+
       // replay button should be disabled while animations are happening
       if (replayButton) {
         (replayButton as HTMLButtonElement).disabled = true;
@@ -445,20 +465,14 @@ export const downexInstructions3 = {
       const audioConfig: AudioConfigType = {
         restrictRepetition: {
           enabled: false,
-          maxRepetitions: 2,
         },
       };
 
       // switch the stim image after each audio file to highlight each set of items
       for (const [index, audioFile] of trialAudio.entries()) {
-        const audioUri = mediaAssets.audio[camelize(audioFile)];
         const image = index > 2 ? downexData3.image[0] : downexData3.image[index]; // keep the image after the fourth audio file
 
-        if (index === 0) {
-          audioEnabled = true;
-        }
-
-        if (!audioEnabled) {
+        if (thisCycleId !== cycleId || taskStore().isPaused) {
           break;
         }
 
@@ -494,7 +508,7 @@ export const downexInstructions3 = {
             });
           }
 
-          PageAudioHandler.playAudio(audioUri, configWithCallback);
+          PageAudioHandler.playAudio(audioFile, configWithCallback);
         });
       }
 
@@ -510,7 +524,7 @@ export const downexInstructions3 = {
   response_ends_trial: false,
   on_finish: () => {
     PageAudioHandler.stopAndDisconnectNode();
-    audioEnabled = false;
+    cycleId++;
 
     jsPsych.data.addDataToLastTrial({
       audioButtonPresses: PageAudioHandler.replayPresses,
@@ -527,12 +541,7 @@ export const downexInstructions4 = {
     const itemText = downexData4.audio.map((file: string) => t[camelize(file)]).join(' ');
 
     return `<div class="lev-stimulus-container">
-                  <button
-                      id="${replayButtonHtmlId}"
-                      class="replay"
-                  >
-                      ${replayButtonSvg}
-                  </button>
+                  ${getParticipantUtilityButtonsHtml(replayButtonHtmlId)}
                   <div class="lev-row-container instruction-small">
                       <p>${itemText}</p>
                   </div>
@@ -548,9 +557,14 @@ export const downexInstructions4 = {
   prompt_above_buttons: true,
   button_choices: () => {
     const choices = downexData4.choices;
+    const correctChoice = downexData4.choices[2];
 
     return choices.map((choice) => {
       const imageUrl = mediaAssets.images[camelize(choice)];
+
+      if (window.Cypress && choice === correctChoice) {
+        return `<img src=${imageUrl} alt=${choice} class='correct' />`;
+      }
 
       return `<img src=${imageUrl} alt=${choice} />`;
     });
@@ -558,7 +572,8 @@ export const downexInstructions4 = {
   button_html: () => '<button class="image-matrix practice-btn" disabled>%choice%</button>',
   keyboard_choices: () => 'NO_KEYS',
   on_load: async () => {
-    startTime = performance.now();
+    addExperimenterButtons();
+    setupFullscreenButton();
 
     // set up replay audio
     const trialAudio = downexData4.audio;
@@ -584,16 +599,21 @@ export const downexInstructions4 = {
       targetButton = buttons[targetImageIdx];
     }
 
-    function onCorrect() {
+    function onCorrect(onFeedbackEnded: () => void) {
       PageAudioHandler.stopAndDisconnectNode();
-      audioEnabled = false;
+      cycleId++;
 
-      PageAudioHandler.playAudio(mediaAssets.audio.feedbackRightOne);
+      PageAudioHandler.playAudio('feedbackRightOne', {
+        restrictRepetition: {
+          enabled: false,
+        },
+        onEnded: onFeedbackEnded,
+      });
     }
 
-    function onIncorrect() {
+    function onIncorrect(onFeedbackEnded: () => void) {
       PageAudioHandler.stopAndDisconnectNode();
-      audioEnabled = false;
+      cycleId++;
 
       if (targetButton) {
         targetButton.style.animation = 'none';
@@ -601,12 +621,20 @@ export const downexInstructions4 = {
         targetButton.style.animation = 'pulse 2s 0s 2';
       }
 
-      PageAudioHandler.playAudio(mediaAssets.audio.matrixReasoningFeedbackSmBlueDownex);
+      PageAudioHandler.playAudio('matrixReasoningFeedbackSmBlueDownex', {
+        restrictRepetition: {
+          enabled: false,
+        },
+        onEnded: onFeedbackEnded,
+      });
     }
 
     addPracticeButtonListeners(downexData4.choices[2], isTouchScreen, downexData4.choices, onCorrect, onIncorrect);
 
     async function animateAndPlayAudio() {
+      cycleId++;
+      const thisCycleId = cycleId;
+
       // replay button should be disabled while animations are happening
       if (replayButton) {
         (replayButton as HTMLButtonElement).disabled = true;
@@ -615,20 +643,15 @@ export const downexInstructions4 = {
       const audioConfig: AudioConfigType = {
         restrictRepetition: {
           enabled: false,
-          maxRepetitions: 2,
         },
       };
 
       // switch the stim image after each audio file to highlight each set of items
       for (const [index, audioFile] of trialAudio.entries()) {
-        const audioUri = mediaAssets.audio[camelize(audioFile)];
+        const audioKey = audioFile;
         const image = index > 3 ? downexData4.image[0] : downexData4.image[index]; // keep the image after the fourth audio file
 
-        if (index === 0) {
-          audioEnabled = true;
-        }
-
-        if (!audioEnabled) {
+        if (thisCycleId !== cycleId || taskStore().isPaused) {
           break;
         }
 
@@ -640,7 +663,9 @@ export const downexInstructions4 = {
             },
           };
           if (index === 4) {
-            buttons.forEach((button) => (button.style.animation = 'pulse 2s 0s 3'));
+            buttons.forEach((button) => {
+              button.style.animation = 'pulse 2s 0s 3';
+            });
           }
 
           if (stimContainer) {
@@ -650,7 +675,7 @@ export const downexInstructions4 = {
                     />`;
           }
 
-          PageAudioHandler.playAudio(audioUri, configWithCallback);
+          PageAudioHandler.playAudio(audioKey, configWithCallback);
         });
       }
 
@@ -662,11 +687,14 @@ export const downexInstructions4 = {
     }
 
     animateAndPlayAudio();
+
+    // reset incorrect counter so that task doesn't end prematurely in later trials
+    taskStore('numIncorrect', 0);
   },
   response_ends_trial: false,
   on_finish: () => {
     PageAudioHandler.stopAndDisconnectNode();
-    audioEnabled = false;
+    cycleId++;
 
     jsPsych.data.addDataToLastTrial({
       audioButtonPresses: PageAudioHandler.replayPresses,
