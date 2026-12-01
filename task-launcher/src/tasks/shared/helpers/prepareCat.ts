@@ -166,5 +166,6 @@ export function updateTheta(item: StimulusType, correct: boolean) {
 
   jsPsych.data.addDataToLastTrial({
     thetaEstimate: cat.theta,
+    thetaSE: cat.seMeasurement,
   });
 }
