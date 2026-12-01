@@ -152,7 +152,7 @@ export function updateTheta(item: StimulusType, correct: boolean) {
   if (runCat) {
     // update theta for CAT
     const zeta = {
-      a: item.discrimination == null ? 1 : item.discrimination, // item discrimination (default value of 1)
+      a: item.discrimination == null || Number.isNaN(Number(item.discrimination)) ? 1 : item.discrimination, // item discrimination (default value of 1)
       b: item.difficulty, // item difficulty (from corpus)
       c: resolveChanceLevel(item.chanceLevel), // guessing parameter; 0.5 when the corpus has no chance level
       d: 1, // max probability of correct response (default 1)

@@ -209,7 +209,7 @@ const transformCSV = (csvInput: ParsedRowType[], sequentialStimulus: boolean): T
       trialNumber: row.trial_num,
       downex: row.downex?.toUpperCase() === 'TRUE' || row.downex?.toUpperCase() === 'CHECKED',
       storyGroup: _toNumber(row.story_group),
-      discrimination: parseInt(row.discrimination),
+      discrimination: parseFloat(row.discrimination),
       responseBranches: writeResponseBranches(row),
       storyBranch: row.story_branch,
       animationTypes: parseCommaSeparated(row.animation_types),
