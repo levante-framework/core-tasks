@@ -43,6 +43,12 @@ Sentry.init({
   tracesSampleRate: 1.0,
   sendDefaultPii: false,
   tracePropagationTargets: ['https://hs-levante-admin-dev.web.app'],
+  // Safari rejects AudioContext.resume() while clips preload, before any tap;
+  // jsPsych drops that promise, so it only ever surfaces as unhandled-rejection
+  // noise. A resume that fails on Continue is reported separately as "Audio
+  // context did not start", so ignoring this message does not hide real
+  // failures. Matches a WebKit string and only covers this standalone serve.
+  ignoreErrors: [/Failed to start the audio device/i],
 });
 Sentry.setTag('app', 'core-tasks');
 
