@@ -12,6 +12,7 @@ import './styles/index.scss';
 import type { RoarAppkit } from '@levante-framework/firekit';
 import { setTaskStore, taskStore } from './taskStore';
 import { getBucketName } from './tasks/shared/helpers/getBucketName';
+import { isDevAssetBucket } from './tasks/shared/helpers/isDevAssetBucket';
 import { markTaskLaunched } from './tasks/shared/helpers/taskMediaReady';
 import taskConfig from './tasks/taskConfig';
 import { jsPsych } from './tasks/taskSetup';
@@ -63,9 +64,7 @@ export class TaskLauncher {
     const { setConfig, getCorpus, buildTaskTimeline, getTranslations } =
       taskConfig[dashToCamelCase(taskName) as keyof typeof taskConfig];
 
-    const isDev = this.firekit
-      ? this.firekit.firebaseProject?.firebaseApp?.options?.projectId === 'hs-levante-admin-dev'
-      : !!this.gameParams.demoMode;
+    const isDev = isDevAssetBucket(this.firekit, this.gameParams.dev);
     const taskVisualBucket = getBucketName(taskName, isDev, 'visual', language);
     const sharedVisualBucket = getBucketName('shared', isDev, 'visual', language);
     const languageAudioBucket = getBucketName('shared', isDev, 'audio', language);

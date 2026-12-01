@@ -106,7 +106,7 @@ declare global {
     video: Record<string, string>;
   };
 
-  type GameParamsType = Record<string, string>;
+  type GameParamsType = Record<string, string> & { dev?: string };
   type UserParamsType = Record<string, string>;
 
   interface Window {

@@ -1,7 +1,7 @@
 import { getParamLists } from './helpers.cy.js';
 
 const task = 'same-different-selection';
-const base_url = `http://localhost:8080/?task=${task}`;
+const base_url = `http://localhost:8080/?dev=true&task=${task}`;
 const testUrls = getParamLists(task).map((params) => `${base_url}&${params}`);
 
 const nonWhiteBackgrounds = ['gray', 'black', 'striped'];
