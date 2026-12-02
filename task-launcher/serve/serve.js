@@ -9,14 +9,48 @@ import 'regenerator-runtime/runtime';
 /**
  * Standalone serve only. Dashboard-hosted tasks use the injected host logger.
  * Frankfurt core-tasks project (4512100188880978); no session replay.
+ * Support scripts set localStorage levante-sentry-project=qa before boot so those
+ * sessions report to the QA project instead. levante-sentry-environment=production
+ * marks a QA session as production; any other value stays development.
  */
+const CORE_TASKS_SENTRY_DSN =
+  'https://70bc1316323110803cd88e5ce8c7beb0@o4512100183048192.ingest.de.sentry.io/4512100188880978';
+const QA_SENTRY_DSN = 'https://980b2a6c43596d7d64999058210ce9c8@o4512100183048192.ingest.de.sentry.io/4512285094117456';
+
+function isQaSentrySession() {
+  try {
+    return window.localStorage.getItem('levante-sentry-project') === 'qa';
+  } catch {
+    return false;
+  }
+}
+
+function readQaSentryEnvironment() {
+  try {
+    return window.localStorage.getItem('levante-sentry-environment') === 'production' ? 'production' : 'development';
+  } catch {
+    return 'development';
+  }
+}
+
+const qaSentrySession = isQaSentrySession();
+const sentryEnvironment = qaSentrySession ? readQaSentryEnvironment() : 'development';
+
 Sentry.init({
-  dsn: 'https://70bc1316323110803cd88e5ce8c7beb0@o4512100183048192.ingest.de.sentry.io/4512100188880978',
+  dsn: qaSentrySession ? QA_SENTRY_DSN : CORE_TASKS_SENTRY_DSN,
+  environment: sentryEnvironment,
   integrations: [Sentry.browserTracingIntegration()],
   tracesSampleRate: 1.0,
   sendDefaultPii: false,
   tracePropagationTargets: ['https://hs-levante-admin-dev.web.app'],
+  // Safari rejects AudioContext.resume() while clips preload, before any tap;
+  // jsPsych drops that promise, so it only ever surfaces as unhandled-rejection
+  // noise. A resume that fails on Continue is reported separately as "Audio
+  // context did not start", so ignoring this message does not hide real
+  // failures. Matches a WebKit string and only covers this standalone serve.
+  ignoreErrors: [/Failed to start the audio device/i],
 });
+Sentry.setTag('app', 'core-tasks');
 
 // TODO: Add game params for all tasks
 const queryString = new URL(window.location).search;
@@ -32,8 +66,6 @@ const age = urlParams.get('age') === null ? null : parseInt(urlParams.get('age')
 const maxTime = urlParams.get('maxTime') === null ? null : parseInt(urlParams.get('maxTime'), 10); // time limit for real trials
 const language = urlParams.get('lng');
 const pid = urlParams.get('pid');
-const inferenceNumStories =
-  urlParams.get('inferenceNumStories') === null ? null : parseInt(urlParams.get('inferenceNumStories'), 10);
 const numberOfStories = urlParams.get('numberOfStories') === null ? 3 : parseInt(urlParams.get('numberOfStories'), 10);
 const semThreshold = Number(urlParams.get('semThreshold') || '0');
 const startingTheta = Number(urlParams.get('theta') || '0');
@@ -50,10 +82,12 @@ const sequentialStimulus = stringToBoolean(urlParams.get('sequentialStimulus'), 
 const storeItemId = stringToBoolean(urlParams.get('storeItemId'), false);
 const cat = stringToBoolean(urlParams.get('cat'), false);
 const heavyInstructions = stringToBoolean(urlParams.get('heavyInstructions'), false);
-const experimenterButtons = stringToBoolean(urlParams.get('experimenterButtons'), false);
+const experimenterButtons = stringToBoolean(urlParams.get('experimenterButtons'), true);
 const showAudioKeys = stringToBoolean(urlParams.get('showAudioKeys'), false);
 const debug = stringToBoolean(urlParams.get('debug'), false);
 const bubblePractice = stringToBoolean(urlParams.get('bubblePractice'));
+const bubblePracticeAgeLimit =
+  urlParams.get('bubblePracticeAgeLimit') === null ? null : parseInt(urlParams.get('bubblePracticeAgeLimit'), 10);
 
 // if running in demo mode, no data will be saved to Firestore
 const demoMode = DEMO;
@@ -77,7 +111,6 @@ async function startWebApp() {
     maxTime,
     storeItemId,
     cat,
-    inferenceNumStories,
     numberOfStories,
     semThreshold,
     startingTheta,
@@ -87,6 +120,7 @@ async function startWebApp() {
     debug,
     experimenterButtons,
     bubblePractice,
+    bubblePracticeAgeLimit,
     showAudioKeys,
   };
   const userParams = {

@@ -12,15 +12,12 @@ import './styles/index.scss';
 import type { RoarAppkit } from '@levante-framework/firekit';
 import { setTaskStore, taskStore } from './taskStore';
 import { getBucketName } from './tasks/shared/helpers/getBucketName';
+import { markTaskLaunched } from './tasks/shared/helpers/taskMediaReady';
 import taskConfig from './tasks/taskConfig';
 import { jsPsych } from './tasks/taskSetup';
 import { InitPageSetup, Logger } from './utils';
 
 export let mediaAssets: MediaAssetsType;
-let languageAudioAssets: MediaAssetsType;
-let sharedAudioAssets: MediaAssetsType;
-let taskVisualAssets: MediaAssetsType;
-let sharedVisualAssets: MediaAssetsType;
 
 export class TaskLauncher {
   gameParams: GameParamsType;
@@ -43,9 +40,12 @@ export class TaskLauncher {
   }
 
   async init() {
+    if (this.aborted) return;
+
     if (!this.gameParams.demoMode && this.firekit) {
       await this.firekit.startRun();
     }
+    if (this.aborted) return;
 
     const { taskName } = this.gameParams;
     let { language } = this.gameParams;
@@ -68,11 +68,15 @@ export class TaskLauncher {
       : !!this.gameParams.demoMode;
     taskStore('isDev', isDev);
 
-    const tasksWithoutCorpus = ['hearts-and-flowers', 'memory-game', 'intro', 'location-selection'];
-    const requiresCorpus = !tasksWithoutCorpus.includes(taskName);
-    const requiresMediaAssets = taskName !== 'location-selection';
+    const skipMedia = taskName === 'location-selection';
+    let loadedMedia: {
+      languageAudio: MediaAssetsType;
+      sharedAudio: MediaAssetsType;
+      taskVisual: MediaAssetsType;
+      sharedVisual: MediaAssetsType;
+    } | null = null;
 
-    if (requiresMediaAssets) {
+    if (!skipMedia) {
       const taskVisualBucket = getBucketName(taskName, isDev, 'visual', language);
       const sharedVisualBucket = getBucketName('shared', isDev, 'visual', language);
       const languageAudioBucket = getBucketName('shared', isDev, 'audio', language);
@@ -80,15 +84,41 @@ export class TaskLauncher {
 
       try {
         // will avoid language folder if not provided
-        languageAudioAssets = await getMediaAssets(languageAudioBucket, {}, language, taskName);
-        sharedAudioAssets = await getMediaAssets(sharedAudioBucket, {}, 'shared', taskName);
-        taskVisualAssets = await getMediaAssets(taskVisualBucket, {}, language, taskName);
-        sharedVisualAssets = await getMediaAssets(sharedVisualBucket, {}, language, 'shared');
+        const languageAudio = await getMediaAssets(languageAudioBucket, {}, language, taskName);
+        if (this.aborted) return;
+        const sharedAudio = await getMediaAssets(sharedAudioBucket, {}, 'shared', taskName);
+        if (this.aborted) return;
+        const taskVisual = await getMediaAssets(taskVisualBucket, {}, language, taskName);
+        if (this.aborted) return;
+        const sharedVisual = await getMediaAssets(sharedVisualBucket, {}, language, 'shared');
+        loadedMedia = { languageAudio, sharedAudio, taskVisual, sharedVisual };
       } catch (error) {
-        throw new Error('Error fetching media assets: ' + error);
+        throw new Error(`Error fetching media assets: ${error}`);
       }
+    }
+    if (this.aborted) return;
 
-      await getAssetsPerTask(isDev);
+    const config = await setConfig(this.firekit, this.gameParams, this.userParams);
+    if (this.aborted) return;
+
+    setTaskStore(config);
+
+    this.firekit?.updateStopReason(taskStore().effectiveStoppingRule);
+
+    // the helpers write shared taskStore state after their awaits, so they need to check this too
+    const isAborted = () => this.aborted;
+
+    await getTranslations(isDev, taskName, language, isAborted);
+    if (this.aborted) return;
+
+    if (taskName !== 'intro' && taskName !== 'location-selection') {
+      await getCorpus(config, isDev, isAborted);
+      if (this.aborted) return;
+    }
+
+    if (loadedMedia) {
+      await getAssetsPerTask(isDev, isAborted);
+      if (this.aborted) return;
 
       const taskAudioAssetNames = [
         ...taskStore().assetsPerTask[taskName].audio,
@@ -96,27 +126,31 @@ export class TaskLauncher {
       ];
 
       // filter out language audio not relevant to current task
-      languageAudioAssets = filterMedia(languageAudioAssets, [], taskAudioAssetNames, []);
+      const filteredLanguageAudio = filterMedia(loadedMedia.languageAudio, [], taskAudioAssetNames, []);
 
-      mediaAssets = combineMediaAssets([languageAudioAssets, sharedAudioAssets, taskVisualAssets, sharedVisualAssets]);
+      // no language audio means every audio prompt in the task will be skipped or silent
+      if (Object.keys(filteredLanguageAudio.audio).length === 0) {
+        Logger.getInstance().error(new Error(`No ${language} audio found for ${taskName} after filtering`), {
+          source: 'init',
+          taskName,
+          language,
+          fetchedAudioCount: Object.keys(loadedMedia.languageAudio.audio).length,
+          expectedAudioNameCount: taskAudioAssetNames.length,
+        });
+      }
+
+      mediaAssets = combineMediaAssets([
+        filteredLanguageAudio,
+        loadedMedia.sharedAudio,
+        loadedMedia.taskVisual,
+        loadedMedia.sharedVisual,
+      ]);
     }
 
-    const config = await setConfig(this.firekit, this.gameParams, this.userParams);
-
-    setTaskStore(config);
-
-    this.firekit?.updateStopReason(taskStore().effectiveStoppingRule);
-
-    await getTranslations(isDev, taskName, language);
-
-    // TODO: make hearts and flowers corpus? make list of tasks that don't need corpora?
-    if (requiresCorpus) {
-      await getCorpus(config, isDev);
-    }
-
-    // Expose resolved media assets for e2e validation (dev/test only)
+    // Expose resolved media assets and translations for e2e validation (dev/test only)
     if (typeof window !== 'undefined') {
       (window as any).__mediaAssets = mediaAssets;
+      (window as any).__translations = taskStore().translations;
     }
 
     return buildTaskTimeline(config, mediaAssets);
@@ -124,9 +158,15 @@ export class TaskLauncher {
 
   async run() {
     showLevanteLogoLoading();
-    const { jsPsych, timeline } = await this.init();
+    const ready = await this.init();
+    if (!ready || this.aborted) {
+      hideLevanteLogoLoading();
+      return;
+    }
+    const { jsPsych, timeline } = ready;
     hideLevanteLogoLoading();
     const logger = Logger.getInstance();
+    markTaskLaunched(this.gameParams.taskName, this.gameParams.language);
     logger.capture('Task Launched', {
       taskName: this.gameParams.taskName,
       language: this.gameParams.language,

@@ -1,3 +1,27 @@
+@use 'colors' as *;
+@use 'variables' as *;
+
+/// Thumb appearance for Number Line Slider (`::-webkit-slider-thumb` / `::-moz-range-thumb`).
+@mixin number-line-slider-thumb {
+  background: $border-accent;
+  width: 35px;
+  height: 35px;
+  border-radius: 50%;
+  border-color: $bg-accent_secondary;
+  border-style: solid;
+  border-width: 6px;
+  box-shadow:
+    $button-secondary-box-shadow $bg-accent_secondary inset,
+    $button-secondary-inner-shadow $bg-button-secondary inset;
+  cursor: pointer;
+  @media (hover: hover) and (pointer: fine) {
+    &:hover {
+      background: $bg-button-primary-hover;
+      border-color: $border-button-primary-hover;
+    }
+  }
+}
+
 $breakpoints: (
   'small': (
     max-width: 500px,

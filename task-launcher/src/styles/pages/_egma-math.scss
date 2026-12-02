@@ -1,3 +1,5 @@
+@use '../abstracts' as *;
+
 #jspsych-html-slider-response-wrapper {
   width: min(800px, 95%);
   max-height: 95%;
@@ -110,4 +112,31 @@
   width: 15px;
   background-color: #275bdd;
   border-radius: 50%;
+}
+
+// override styling for number line slider thumb
+.number-line-slider-override {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 8px;
+  border-radius: 16px;
+  border: 1px solid #bdc1c3;
+}
+
+/* Thumb: webkit */
+.number-line-slider-override::-webkit-slider-thumb {
+  /* removing default appearance */
+  -webkit-appearance: none;
+  appearance: none;
+  /* creating a custom design */
+  @include number-line-slider-thumb;
+}
+
+/* Thumb: Firefox */
+.number-line-slider-override::-moz-range-thumb {
+  /* removing default appearance */
+  -webkit-appearance: none;
+  appearance: none;
+  /* creating a custom design */
+  @include number-line-slider-thumb;
 }
