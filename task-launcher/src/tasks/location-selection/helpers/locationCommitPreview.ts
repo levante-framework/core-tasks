@@ -5,7 +5,7 @@ import { Logger } from '../../../utils';
 import { getLocationSelectionTaskConfig } from './config';
 import { persistLocation } from './persistLocation';
 import { konturPopulationFromShard, loadKonturShard, lookupPopulationForCell } from './populationApi';
-import type { LocationSelectionDraft } from './state';
+import type { LocationSelectionDraft, LocationSelectionMode } from './state';
 
 function toH3Cell(h3Index: string, resolution: number): H3Cell {
   const center = cellToLatLng(h3Index);
@@ -107,6 +107,14 @@ export async function buildLocationCommitPreviewWithPopulation(
   if (h3Baseline) h3.baseline = h3Baseline;
   if (h3Effective) h3.effective = h3Effective;
 
+  const method = taskStore().locationSelectionMode as LocationSelectionMode | undefined;
+  if (method !== 'gps' && method !== 'map' && method !== 'city_postal') {
+    Logger.getInstance().capture('Location save is missing a selection method', {
+      taskName: taskStore().task,
+    });
+    return null;
+  }
+
   const parsed = CoarseLocationSchema.safeParse({
     schemaVersion: 'location_v1',
     h3: h3,
@@ -114,6 +122,7 @@ export async function buildLocationCommitPreviewWithPopulation(
       source: resolvePopulationSource(effectivePopulationSource, observedPopulationSource),
       threshold: populationThreshold,
     },
+    method,
     computedAt: draft.selectedAt || new Date().toISOString(),
   });
 

@@ -10,6 +10,6 @@ export function initLocationPersistence(config: Record<string, any>) {
 
 export async function persistLocation(location: CoarseLocation) {
   if (!taskStore().demoMode && location && firekit) {
-    await firekit.updateUser({ location });
+    await firekit.setUserLocation(location);
   }
 }
