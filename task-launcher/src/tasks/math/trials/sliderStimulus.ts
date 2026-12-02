@@ -69,6 +69,14 @@ function getRandomValue(max: number, avoid: number, tolerance: number = 0.1) {
   return result * max;
 }
 
+function setNumberLineSliderTrackFill(slider: HTMLInputElement) {
+  const min = Number(slider.min);
+  const max = Number(slider.max);
+  const value = Number(slider.value);
+  const progress = ((value - min) / (max - min)) * 100;
+  slider.style.background = `linear-gradient(to right, #275BDD ${progress}%, #edf0ed ${progress}%)`;
+}
+
 export const slider = (
   layoutConfigMap: Record<string, LayoutConfigType>,
   terminateCat: boolean,
@@ -182,10 +190,9 @@ export const slider = (
 
       if (stim.trialType === 'Number Line 4afc') {
         // don't let participant move slider
-        const progress = (Number(slider.value) * 100) / (Number(slider.max) - Number(slider.min));
+        setNumberLineSliderTrackFill(slider);
         slider.classList.add('number-line-4afc-slider');
         slider.disabled = true;
-        slider.style.background = `linear-gradient(to right, #275BDD ${progress}%, #edf0ed ${progress}%)`;
 
         wrapper.style.margin = '0 0 2rem 0';
 
@@ -221,9 +228,15 @@ export const slider = (
           continueBtn.classList.add('primary');
         }
 
-        const slider = document.getElementById('jspsych-html-slider-response-response') as HTMLButtonElement;
-
         slider.addEventListener('input', () => (chosenAnswer = Number(slider.value)));
+
+        // slider has custom styling for younger kids
+        slider.classList.add('number-line-slider-override');
+        const updateSliderTrack = () => {
+          setNumberLineSliderTrackFill(slider);
+        };
+        updateSliderTrack();
+        slider.addEventListener('input', updateSliderTrack);
       } else {
         // disable continue button and make invisible
         const continueBtn = document.getElementById('jspsych-html-slider-response-next') as HTMLButtonElement;
@@ -237,9 +250,8 @@ export const slider = (
         }
 
         // add slider styling
-        const progress = (Number(slider.value) * 100) / (Number(slider.max) - Number(slider.min));
+        setNumberLineSliderTrackFill(slider);
         slider.disabled = true;
-        slider.style.background = `linear-gradient(to right, #275BDD ${progress}%, #edf0ed ${progress}%)`;
         slider.classList.add('number-line-buttons');
 
         // overlay response buttons on top of slider
