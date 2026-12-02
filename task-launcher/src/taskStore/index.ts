@@ -36,6 +36,7 @@ import type { InputCapability } from '../utils/detectInput';
  * @property {number} currentCatBlock - The current block number to select trials from in a CAT.
  * @property {number[]} blockThresholds - Array of theta thresholds.
  * @property {number} totalTrialCount - Total number of trials, including practice and instructions.
+ * @property {number} priorSd - Prior standard deviation for the theta estimate from the variant doc.
  * ------- Added after config is parsed -------
  * @property {number} totalTrials - Total number trials, including practice and instructions.
  * @property {number} totalTestTrials - Total number of test trials in the experiment timeline.
@@ -106,6 +107,7 @@ export type TaskStoreDataType = {
   heavyInstructions: boolean;
   semThreshold: number;
   startingTheta: number;
+  priorSd: number;
   language?: string;
   maxTime?: number;
   demoMode: boolean;
@@ -158,6 +160,7 @@ export const setTaskStore = (config: TaskStoreDataType) => {
     heavyInstructions: effectiveHeavyInstructions,
     semThreshold: config.semThreshold,
     startingTheta: config.startingTheta,
+    priorSd: config.priorSd,
     storeItemId: config.storeItemId,
     isRoarApp: config.isRoarApp,
     numOfBlocks: config.userMetadata.age > 4 ? 9 : 4,

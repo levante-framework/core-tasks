@@ -108,6 +108,8 @@ export const setSharedConfig = async (
     numberOfStories,
     semThreshold,
     startingTheta,
+    priorMean,
+    priorSd,
     demoMode,
     debug,
     version,
@@ -116,6 +118,9 @@ export const setSharedConfig = async (
     bubblePracticeAgeLimit,
     _isPaused,
   } = cleanParams;
+
+  const priorMeanPresent =
+    priorMean !== undefined && priorMean !== null && priorMean !== '' && Number.isFinite(Number(priorMean));
 
   const ageYears = Number(age) || getAge(Number(birthMonth), Number(birthYear));
   // Absent, blank, or non-numeric means the limit is unset.
@@ -152,7 +157,8 @@ export const setSharedConfig = async (
     showAudioKeys: !!showAudioKeys,
     numberOfStories: Number(numberOfStories) || 3,
     semThreshold: Number(semThreshold),
-    startingTheta: Number(startingTheta),
+    startingTheta: priorMeanPresent ? Number(priorMean) : Number(startingTheta),
+    priorSd: Number(priorSd),
     demoMode: !!demoMode,
     debug: !!debug,
     bubblePractice: !!bubblePractice && (!ageLimitIsSet || ageYears < ageLimit),

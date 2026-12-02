@@ -145,7 +145,7 @@ export default function buildTOMTimeline(
     });
   }
 
-  initializeCat();
+  initializeCat(-8, 6, 'EAP');
 
   timeline.push(taskFinished());
   timeline.push(exitFullscreen);

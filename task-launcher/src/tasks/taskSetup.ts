@@ -9,11 +9,11 @@ export const isTouchScreen = getDevice() === 'mobile';
 
 export let cat: any;
 
-export const initializeCat = () => {
+export const initializeCat = (minTheta = -6, maxTheta = 6, method = 'MLE') => {
   cat = new Cat({
-    method: 'MLE',
-    minTheta: -6,
-    maxTheta: 6,
+    method,
+    minTheta,
+    maxTheta,
     theta: taskStore().startingTheta || 0,
     itemSelect: taskStore().itemSelect,
   });
