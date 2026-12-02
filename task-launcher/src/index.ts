@@ -66,27 +66,35 @@ export class TaskLauncher {
     const isDev = this.firekit
       ? this.firekit.firebaseProject?.firebaseApp?.options?.projectId === 'hs-levante-admin-dev'
       : !!this.gameParams.demoMode;
-    const taskVisualBucket = getBucketName(taskName, isDev, 'visual', language);
-    const sharedVisualBucket = getBucketName('shared', isDev, 'visual', language);
-    const languageAudioBucket = getBucketName('shared', isDev, 'audio', language);
-    const sharedAudioBucket = getBucketName('shared', isDev, 'audio', 'shared');
+    taskStore('isDev', isDev);
 
-    let languageAudio: MediaAssetsType;
-    let sharedAudio: MediaAssetsType;
-    let taskVisual: MediaAssetsType;
-    let sharedVisual: MediaAssetsType;
+    const skipMedia = taskName === 'location-selection';
+    let loadedMedia: {
+      languageAudio: MediaAssetsType;
+      sharedAudio: MediaAssetsType;
+      taskVisual: MediaAssetsType;
+      sharedVisual: MediaAssetsType;
+    } | null = null;
 
-    try {
-      // will avoid language folder if not provided
-      languageAudio = await getMediaAssets(languageAudioBucket, {}, language, taskName);
-      if (this.aborted) return;
-      sharedAudio = await getMediaAssets(sharedAudioBucket, {}, 'shared', taskName);
-      if (this.aborted) return;
-      taskVisual = await getMediaAssets(taskVisualBucket, {}, language, taskName);
-      if (this.aborted) return;
-      sharedVisual = await getMediaAssets(sharedVisualBucket, {}, language, 'shared');
-    } catch (error) {
-      throw new Error(`Error fetching media assets: ${error}`);
+    if (!skipMedia) {
+      const taskVisualBucket = getBucketName(taskName, isDev, 'visual', language);
+      const sharedVisualBucket = getBucketName('shared', isDev, 'visual', language);
+      const languageAudioBucket = getBucketName('shared', isDev, 'audio', language);
+      const sharedAudioBucket = getBucketName('shared', isDev, 'audio', 'shared');
+
+      try {
+        // will avoid language folder if not provided
+        const languageAudio = await getMediaAssets(languageAudioBucket, {}, language, taskName);
+        if (this.aborted) return;
+        const sharedAudio = await getMediaAssets(sharedAudioBucket, {}, 'shared', taskName);
+        if (this.aborted) return;
+        const taskVisual = await getMediaAssets(taskVisualBucket, {}, language, taskName);
+        if (this.aborted) return;
+        const sharedVisual = await getMediaAssets(sharedVisualBucket, {}, language, 'shared');
+        loadedMedia = { languageAudio, sharedAudio, taskVisual, sharedVisual };
+      } catch (error) {
+        throw new Error(`Error fetching media assets: ${error}`);
+      }
     }
     if (this.aborted) return;
 
@@ -103,34 +111,41 @@ export class TaskLauncher {
     await getTranslations(isDev, taskName, language, isAborted);
     if (this.aborted) return;
 
-    if (taskName !== 'intro') {
+    if (taskName !== 'intro' && taskName !== 'location-selection') {
       await getCorpus(config, isDev, isAborted);
       if (this.aborted) return;
     }
 
-    await getAssetsPerTask(isDev, isAborted);
-    if (this.aborted) return;
+    if (loadedMedia) {
+      await getAssetsPerTask(isDev, isAborted);
+      if (this.aborted) return;
 
-    const taskAudioAssetNames = [
-      ...taskStore().assetsPerTask[taskName].audio,
-      ...taskStore().assetsPerTask.shared.audio,
-    ];
+      const taskAudioAssetNames = [
+        ...taskStore().assetsPerTask[taskName].audio,
+        ...taskStore().assetsPerTask.shared.audio,
+      ];
 
-    // filter out language audio not relevant to current task
-    const filteredLanguageAudio = filterMedia(languageAudio, [], taskAudioAssetNames, []);
+      // filter out language audio not relevant to current task
+      const filteredLanguageAudio = filterMedia(loadedMedia.languageAudio, [], taskAudioAssetNames, []);
 
-    // no language audio means every audio prompt in the task will be skipped or silent
-    if (Object.keys(filteredLanguageAudio.audio).length === 0) {
-      Logger.getInstance().error(new Error(`No ${language} audio found for ${taskName} after filtering`), {
-        source: 'init',
-        taskName,
-        language,
-        fetchedAudioCount: Object.keys(languageAudio.audio).length,
-        expectedAudioNameCount: taskAudioAssetNames.length,
-      });
+      // no language audio means every audio prompt in the task will be skipped or silent
+      if (Object.keys(filteredLanguageAudio.audio).length === 0) {
+        Logger.getInstance().error(new Error(`No ${language} audio found for ${taskName} after filtering`), {
+          source: 'init',
+          taskName,
+          language,
+          fetchedAudioCount: Object.keys(loadedMedia.languageAudio.audio).length,
+          expectedAudioNameCount: taskAudioAssetNames.length,
+        });
+      }
+
+      mediaAssets = combineMediaAssets([
+        filteredLanguageAudio,
+        loadedMedia.sharedAudio,
+        loadedMedia.taskVisual,
+        loadedMedia.sharedVisual,
+      ]);
     }
-
-    mediaAssets = combineMediaAssets([filteredLanguageAudio, sharedAudio, taskVisual, sharedVisual]);
 
     // Expose resolved media assets and translations for e2e validation (dev/test only)
     if (typeof window !== 'undefined') {
