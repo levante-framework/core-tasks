@@ -153,13 +153,15 @@ describe('resolveChanceLevel', () => {
 
 describe('resolveDiscrimination', () => {
   it('keeps a finite discrimination and otherwise uses 1', () => {
-    expect(resolveDiscrimination(0)).toBe(0);
+    expect(resolveDiscrimination(0)).toBe(1);
     expect(resolveDiscrimination(2.5)).toBe(2.5);
     expect(resolveDiscrimination('1.25')).toBe(1.25);
     expect(resolveDiscrimination(undefined)).toBe(1);
     expect(resolveDiscrimination('')).toBe(1);
     expect(resolveDiscrimination('NA')).toBe(1);
     expect(resolveDiscrimination(Number.NaN)).toBe(1);
+    expect(resolveDiscrimination(-1)).toBe(1);
+    expect(resolveDiscrimination('2a')).toBe(1);
   });
 });
 

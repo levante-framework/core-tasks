@@ -143,22 +143,12 @@ export function resolveChanceLevel(value: unknown): number {
 
 /**
  * Discrimination for CAT scoring and item selection.
- * Uses the corpus cell when it is a finite number.
+ * Uses the corpus cell when it is a finite number greater than 0.
  * A missing `discrimination` column, a blank cell, or non-numeric text falls back to 1.
  */
 export function resolveDiscrimination(value: unknown): number {
-  if (typeof value === 'number') {
-    return Number.isFinite(value) ? value : DEFAULT_DISCRIMINATION;
-  }
-  if (value == null) {
-    return DEFAULT_DISCRIMINATION;
-  }
-  const text = String(value).trim();
-  if (text === '') {
-    return DEFAULT_DISCRIMINATION;
-  }
-  const parsed = parseFloat(text);
-  return Number.isFinite(parsed) ? parsed : DEFAULT_DISCRIMINATION;
+  const n = typeof value === 'number' ? value : Number(String(value ?? '').trim() || NaN);
+  return Number.isFinite(n) && n > 0 ? n : DEFAULT_DISCRIMINATION;
 }
 
 function rawChanceLevel(row: ParsedRowType): unknown {
