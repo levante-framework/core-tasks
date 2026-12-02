@@ -90,6 +90,7 @@ declare global {
     trialNumber?: number;
     downex?: boolean;
     storyGroup?: number;
+    discrimination?: number;
     responseBranches?: Record<string, string>;
     storyBranch?: string;
     animationTypes?: string[];
