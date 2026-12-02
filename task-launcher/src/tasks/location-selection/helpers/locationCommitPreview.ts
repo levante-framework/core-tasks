@@ -107,13 +107,9 @@ export async function buildLocationCommitPreviewWithPopulation(
   if (h3Baseline) h3.baseline = h3Baseline;
   if (h3Effective) h3.effective = h3Effective;
 
-  const method = taskStore().locationSelectionMode as LocationSelectionMode | undefined;
-  if (method !== 'gps' && method !== 'map' && method !== 'city_postal') {
-    Logger.getInstance().capture('Location save is missing a selection method', {
-      taskName: taskStore().task,
-    });
-    return null;
-  }
+  const selectedMode = taskStore().locationSelectionMode as LocationSelectionMode | undefined;
+  const locationSource =
+    selectedMode === 'gps' || selectedMode === 'map' || selectedMode === 'city_postal' ? selectedMode : 'unknown';
 
   const parsed = CoarseLocationSchema.safeParse({
     schemaVersion: 'location_v1',
@@ -122,7 +118,7 @@ export async function buildLocationCommitPreviewWithPopulation(
       source: resolvePopulationSource(effectivePopulationSource, observedPopulationSource),
       threshold: populationThreshold,
     },
-    method,
+    locationSource,
     computedAt: draft.selectedAt || new Date().toISOString(),
   });
 
