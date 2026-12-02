@@ -148,7 +148,16 @@ export function resolveChanceLevel(value: unknown): number {
  */
 export function resolveDiscrimination(value: unknown): number {
   const n = typeof value === 'number' ? value : Number(String(value ?? '').trim() || NaN);
-  return Number.isFinite(n) && n > 0 ? n : DEFAULT_DISCRIMINATION;
+
+  if (Number.isFinite(n) && n > 0) {
+    return n;
+  }
+
+  if (value !== '' && value != null) {
+    Logger.getInstance().error('Invalid discrimination in corpus', { value });
+  }
+
+  return DEFAULT_DISCRIMINATION;
 }
 
 function rawChanceLevel(row: ParsedRowType): unknown {
