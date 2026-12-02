@@ -169,6 +169,8 @@ function onPause() {
       clearTimeout(timeout);
     });
   }
+
+  logExperimenterButton('Experimenter paused task');
 }
 
 function onResume() {
@@ -199,6 +201,15 @@ function onResume() {
     replayButton.click();
     replayButton.disabled = true;
   }
+
+  logExperimenterButton('Experimenter resumed task');
+}
+
+function logExperimenterButton(name: string) {
+  const logger = Logger.getInstance();
+  logger.capture(name, {
+    taskName: taskStore().task,
+  });
 }
 
 function onExit() {
