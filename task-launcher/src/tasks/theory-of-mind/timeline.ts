@@ -128,7 +128,7 @@ export default function buildTOMTimeline(
         timeline.push(stimulusBlock(fillerTrials?.blockTransition));
       }
 
-      timeline.push({ ...setupStimulusFromStoryGroup, stimulus: '' });
+      timeline.push({ ...setupStimulusFromStoryGroup(i !== 3), stimulus: '' });
 
       for (let j = 0; j < upperTrialLimitPerStory; j++) {
         timeline.push(stimulusBlockCat(i));

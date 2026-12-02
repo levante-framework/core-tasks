@@ -47,15 +47,17 @@ function selectFromCurrentCatBlock() {
   getStimulus('stimulus', currentCatBlock);
 }
 
-function selectFromStoryGroup() {
-  const currentStoryGroup = taskStore().currentStoryGroup;
+function selectFromStoryGroup(useCurrentStoryGroup: boolean) {
+  const currentStoryGroup = useCurrentStoryGroup ? taskStore().currentStoryGroup : undefined;
 
   getStimulus('stimulus', undefined, currentStoryGroup, true);
 }
 
 export const setupPractice = fixationTrial('practice');
 export const setupStimulus = fixationTrial('stimulus');
-export const setupStimulusFromStoryGroup = { ...fixationTrial(), on_finish: selectFromStoryGroup, stimulus: '' };
+export const setupStimulusFromStoryGroup = (useCurrentStoryGroup: boolean) => {
+  return { ...fixationTrial(), on_finish: () => selectFromStoryGroup(useCurrentStoryGroup), stimulus: '' };
+};
 export const setupDownex = fixationTrial('downex');
 export const setupStimulusFromBlock = (blockNum: number) => fixationTrial('stimulus', blockNum);
 export const setupStimulusFromCurrentCatBlock = {
