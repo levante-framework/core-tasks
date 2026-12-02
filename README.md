@@ -26,14 +26,11 @@ npm run dev
 You can now locally run tasks e.g. TROG `http://localhost:8080/?task=trog`. 
 Task parameters are documented here (TODO linkme).
 
-### Location Selection Save Debug (Emulator)
+### Location selection
 
-For testing location saves against the Firebase emulators:
+Open `http://localhost:8080/?task=location-selection` while signed in. The task writes `location` (`location_v1`) on that user's document. It does not write a `locations` collection.
 
-1. Start the emulators from the functions repo (auth `9290`, functions `5005`, firestore `8185`, UI `4002`).
-2. Open the task with debug save enabled:
-   `http://localhost:8080/?task=locationselection&locationSaveDebug=true`
-3. Click **Save** and confirm a `locations` doc appears in the Emulator UI.
+Resolutions 5–7 are counted in the browser from the Kontur shard in the assets bucket. Resolutions 0–4, used only when resolution 5 is below the population threshold, are sent as a POST to the deployed `populationKonturH3` function. Which project that is (dev or prod) follows the Firebase project the task is signed into. The task does not call the functions emulator for this lookup.
 
 Task details:
 

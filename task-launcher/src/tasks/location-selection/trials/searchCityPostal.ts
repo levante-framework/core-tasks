@@ -115,6 +115,7 @@ export const searchCityPostal = {
               <div class="location-selection-field">
                 <label for="location-query-input"><strong>${t.locationButtonZip}</strong></label>
                 <input id="location-query-input" class="location-search-control" type="text" placeholder="${t.locationTextZip3}" autocomplete="off" />
+                <p id="location-search-status"></p>
                 <div id="location-autocomplete-dropdown" class="location-autocomplete-dropdown"></div>
               </div>
             </div>
