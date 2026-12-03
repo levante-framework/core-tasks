@@ -1,7 +1,7 @@
 ---
 name: refresh-live-corpora
 description: >-
-  Check or refresh docs/live-corpora.md against corpus CSVs referenced by
+  Check or refresh docs/private/live-corpora.md against corpus CSVs referenced by
   registered prod variants. Use only when the user explicitly asks to refresh,
   check, or update the live corpus list.
 disable-model-invocation: true
@@ -9,7 +9,7 @@ disable-model-invocation: true
 
 # Refresh live corpora
 
-`docs/live-corpora.md` lists the corpus CSVs that registered prod variants load. Prod variants change outside this repo, so the list goes stale without a code change.
+`docs/private/live-corpora.md` lists the corpus CSVs that registered prod variants load. Prod variants change outside this repo, so the list goes stale without a code change.
 
 Invoke this skill by name. It does not run on its own.
 
@@ -32,11 +32,11 @@ Auth is Application Default Credentials when the user is already logged in with 
 node utilities/render-live-corpora.mjs prod
 ```
 
-Compare with `git diff -- docs/live-corpora.md` and report added, removed, and missing CSVs.
+Compare with `git diff -- docs/private/live-corpora.md` and report added, removed, and missing CSVs.
 
 ## Rules
 
-- Do not hand-edit `docs/live-corpora.md`. `utilities/render-live-corpora.mjs` is the source of the list.
+- Do not hand-edit `docs/private/live-corpora.md`. `utilities/render-live-corpora.mjs` is the source of the list.
 - A variant with no `params.corpus` still loads the default from `getDefaultCorpus` in `task-launcher/src/tasks/shared/helpers/config.ts`: `defaultCorpus`, except Hearts and Flowers v1 (any version but 2), which loads `hearts-and-flowers-v1-item-bank`. The script already applies that fallback.
 - Tasks with no registered prod variants are omitted.
 - Memory-game and intro have no corpus file. That is expected.
