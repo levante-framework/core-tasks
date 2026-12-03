@@ -148,9 +148,11 @@ function onPause() {
 
   pageSetup?.onPause();
   const playButton = document.getElementById('play-button');
-  playButton?.addEventListener('click', () => {
-    onResume();
-  });
+  // #play-button is a persistent element reused across pause cycles, so remove
+  // any listener from a prior pause before re-adding to avoid resume firing
+  // (and logging) once per pause cycle.
+  playButton?.removeEventListener('click', onResume);
+  playButton?.addEventListener('click', onResume);
 
   PageAudioHandler.stopAndDisconnectNode(true);
 
