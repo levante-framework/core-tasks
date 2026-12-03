@@ -50,7 +50,7 @@ function selectFromCurrentCatBlock() {
 function selectFromStoryGroup(useCurrentStoryGroup: boolean) {
   const currentStoryGroup = useCurrentStoryGroup ? taskStore().currentStoryGroup : undefined;
 
-  getStimulus('stimulus', undefined, currentStoryGroup, true);
+  getStimulus('stimulus', undefined, currentStoryGroup, taskStore().storySelection);
 }
 
 export const setupPractice = fixationTrial('practice');
