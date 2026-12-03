@@ -6,6 +6,7 @@ import _isNull from 'lodash/isNull';
 import _isUndefined from 'lodash/isUndefined';
 import _omitBy from 'lodash/omitBy';
 import type { TaskStoreDataType } from '../../../taskStore';
+import { Logger } from '../../../utils';
 import { camelize } from './camelize';
 import { getAge } from './getAge';
 import { isRoarApp } from './isRoarApp';
@@ -106,6 +107,7 @@ export const setSharedConfig = async (
     experimenterButtons,
     showAudioKeys,
     numberOfStories,
+    storySelection,
     semThreshold,
     startingTheta,
     priorMean,
@@ -126,6 +128,15 @@ export const setSharedConfig = async (
   // Absent, blank, or non-numeric means the limit is unset.
   const ageLimit = Number(bubblePracticeAgeLimit);
   const ageLimitIsSet = bubblePracticeAgeLimit !== '' && Number.isFinite(ageLimit);
+
+  let resolvedStorySelection: 'information' | 'random' = 'random';
+  if (storySelection === 'information' || storySelection === 'random') {
+    resolvedStorySelection = storySelection;
+  } else if (storySelection != null && String(storySelection).trim() !== '') {
+    Logger.getInstance().error(new Error(`Invalid storySelection: ${String(storySelection)}`), {
+      source: 'setSharedConfig',
+    });
+  }
 
   const config = {
     userMetadata: { ...userMetadata, age: ageYears },
@@ -156,6 +167,7 @@ export const setSharedConfig = async (
     experimenterButtons: String(experimenterButtons).trim().toLowerCase() !== 'false',
     showAudioKeys: !!showAudioKeys,
     numberOfStories: Number(numberOfStories) || 3,
+    storySelection: resolvedStorySelection,
     semThreshold: Number(semThreshold),
     startingTheta: priorMeanPresent ? Number(priorMean) : Number(startingTheta),
     priorSd: Number(priorSd),

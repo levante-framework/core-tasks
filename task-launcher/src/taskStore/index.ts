@@ -4,6 +4,7 @@ import type { InputCapability } from '../utils/detectInput';
 /**
  * @typedef {Object} TaskStore
  * @property {string} itemSelect - Identifier for the selected item, default is 'mfi'. Options include: ['mfi', 'random'].
+ * @property {'information' | 'random'} storySelection - How ToM story groups are chosen, default is 'random'.
  * @property {number} trialNumSubtask - Counter for trials in the current subtask, starting at 0.
  * @property {number} testTrialCount - Counter for test trials run, starting at 0.
  * @property {number} numIncorrect - Counter for incorrect responses, starting at 0.
@@ -103,6 +104,7 @@ export type TaskStoreDataType = {
     age: number;
   } & Record<string, any>;
   numberOfStories: number;
+  storySelection: 'information' | 'random';
   cat: boolean;
   heavyInstructions: boolean;
   semThreshold: number;
@@ -175,6 +177,7 @@ export const setTaskStore = (config: TaskStoreDataType) => {
     stimulusPosition: 0,
     isCorrect: false,
     numberOfStories: config.numberOfStories,
+    storySelection: config.storySelection,
     testPhase: false,
     maxTime: config.maxTime,
     demoMode: config.demoMode,
