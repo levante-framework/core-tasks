@@ -38,7 +38,7 @@ export default function buildTOMTimeline(
   const initialTimeline = initTimeline(config, enterFullscreen);
   const translations: Record<string, string> = taskStore().translations;
   const validationErrorMap: Record<string, string> = {};
-  const fCat = taskStore().version === 2 && !downex;
+  const fCat = taskStore().version === 2;
 
   const corpus: StimulusType[] = downex ? taskStore().corpora.downex : taskStore().corpora.stimulus;
 
@@ -128,7 +128,7 @@ export default function buildTOMTimeline(
         timeline.push(stimulusBlock(fillerTrials?.blockTransition));
       }
 
-      timeline.push({ ...setupStimulusFromStoryGroup(i !== 3), stimulus: '' });
+      timeline.push({ ...setupStimulusFromStoryGroup(i !== 3 && !downex), stimulus: '' });
 
       for (let j = 0; j < upperTrialLimitPerStory; j++) {
         timeline.push(stimulusBlockCat(i));

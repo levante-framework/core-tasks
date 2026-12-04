@@ -102,7 +102,7 @@ export const getStimulus = (
     }
 
     if (!itemSuggestion) {
-      Logger.getInstance().error('Information-based story selection failed; falling back to random selection');
+      Logger.getInstance().capture('Information-based story selection failed; falling back to random selection');
       if (informationSelectionPool.length > 0) {
         selectAtRandom(informationSelectionPool);
       }

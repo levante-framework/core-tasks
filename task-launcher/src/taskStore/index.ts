@@ -180,8 +180,9 @@ export const setTaskStore = (config: TaskStoreDataType) => {
     stimulusSide: 'left',
     stimulusPosition: 0,
     isCorrect: false,
-    numberOfStories: config.numberOfStories,
-    storySelection: config.storySelection,
+    // younger kids get 3 randomly selected stories
+    numberOfStories: effectiveHeavyInstructions ? 3 : config.numberOfStories,
+    storySelection: effectiveHeavyInstructions ? 'random' : config.storySelection,
     randomStorySelectionSeed: config.randomStorySelectionSeed,
     testPhase: false,
     maxTime: config.maxTime,
