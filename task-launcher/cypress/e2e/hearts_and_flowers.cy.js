@@ -1,6 +1,6 @@
 import { getParamLists } from './helpers.cy';
 
-const hearts_and_flowers_base_url = 'http://localhost:8080/?task=hearts-and-flowers';
+const hearts_and_flowers_base_url = 'http://localhost:8080/?dev=true&task=hearts-and-flowers';
 // the live variants (v2), each in its first live locale (see cypress.config.js)
 const liveUrls = getParamLists('hearts-and-flowers').map((params) => `${hearts_and_flowers_base_url}&${params}`);
 // TODO: A missing version param means v1, which isn't deprecated yet, so tested here too for now

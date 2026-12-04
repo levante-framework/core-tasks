@@ -1,7 +1,7 @@
 import { getParamLists, testAfc } from './helpers.cy.js';
 
 const task = 'theory-of-mind';
-const base_url = `http://localhost:8080/?task=${task}`;
+const base_url = `http://localhost:8080/?dev=true&task=${task}`;
 const testUrls = getParamLists(task).map((params) => `${base_url}&${params}`);
 
 describe('test theory of mind', () => {

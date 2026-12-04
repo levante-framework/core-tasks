@@ -1,6 +1,6 @@
 import { testAfc } from './helpers.cy.js';
 
-const HA_url = 'http://localhost:8080/?task=hostile-attribution';
+const HA_url = 'http://localhost:8080/?dev=true&task=hostile-attribution';
 
 describe('test hostile attribution', () => {
   it('visits hostile attribution and plays game', () => {
