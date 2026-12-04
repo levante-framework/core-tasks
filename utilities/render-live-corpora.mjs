@@ -1,5 +1,5 @@
 /**
- * Rewrite docs/private/live-corpora.md from variants registered in Firestore.
+ * Rewrite docs/public/live-corpora.md from variants registered in Firestore.
  *
  * Auth, in order: a service-account path from the environment, then
  * Application Default Credentials (`gcloud auth application-default print-access-token`
@@ -18,7 +18,7 @@ import { fileURLToPath } from 'node:url';
 
 const UTILITIES_DIR = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(UTILITIES_DIR, '..');
-const DEFAULT_OUT = path.join(REPO_ROOT, 'docs', 'private', 'live-corpora.md');
+const DEFAULT_OUT = path.join(REPO_ROOT, 'docs', 'public', 'live-corpora.md');
 const CONFIG_TS = path.join(
   REPO_ROOT,
   'task-launcher/src/tasks/shared/helpers/config.ts',

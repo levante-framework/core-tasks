@@ -4,7 +4,7 @@ This repository contains jsPsych code for the LEVANTE core tasks, including cogn
 
 LEVANTE tasks are intended to be freely available to researchers across the world in a variety of languages to support scientific discovery related to child development and learning. LEVANTE core tasks (including code, corpus files, and assets) are [licensed CC-BY-NC-4.0](LICENSE.md) for non-commercial use with attribution.
 
-The code base does not include item banks required to run a task. Each registered variant that runs through our dashboard points at a corpus CSV and loads parameters from a variant document. Valid parameters, and their behaviour, are specified in the code. The corpus files currently registered on prod, with links, are in [docs/private/live-corpora.md](docs/private/live-corpora.md). See [docs/private/corpus-columns.md](docs/private/corpus-columns.md) for information on columns contained in corpus files.
+The code base does not include item banks required to run a task. Each registered variant that runs through our dashboard points at a corpus CSV and loads parameters from a variant document. Valid parameters, and their behaviour, are specified in the code. The corpus files currently registered on prod, with links, are in [docs/public/live-corpora.md](docs/public/live-corpora.md). See [docs/public/corpus-columns.md](docs/public/corpus-columns.md) for information on columns contained in corpus files.
 
 ## Running Locally
 
