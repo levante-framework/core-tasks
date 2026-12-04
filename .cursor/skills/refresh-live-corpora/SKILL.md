@@ -37,7 +37,9 @@ Compare with `git diff -- docs/public/live-corpora.md` and report added, removed
 ## Rules
 
 - Do not hand-edit `docs/public/live-corpora.md`. `utilities/render-live-corpora.mjs` is the source of the list.
-- A variant with no `params.corpus` still loads the default from `getDefaultCorpus` in `task-launcher/src/tasks/shared/helpers/config.ts`: `defaultCorpus`, except Hearts and Flowers v1 (any version but 2), which loads `hearts-and-flowers-v1-item-bank`. The script already applies that fallback.
+- Hearts and Flowers and Memory have corpus files. Intro does not; its trials are defined in the task code.
+- Some legacy variants omit `params.corpus`. That is not "no corpus". They still load the default from `getDefaultCorpus` in `task-launcher/src/tasks/shared/helpers/config.ts`: the `defaultCorpus` entry for the task, except Hearts and Flowers when `version` is not 2 (a missing version is v1), which loads `hearts-and-flowers-v1-item-bank`. The script already applies that fallback, so those files belong in the prod list.
+- Variants that set `params.corpus` for Hearts and Flowers and Memory may be registered on dev before they are copied to prod. The code that loads those files may not be deployed yet. When the prod list only shows the code default because the prod variants omit the param, the dev variant that names a corpus is the one to confirm the filename against. A missing `params.corpus` on a legacy variant is not a reason to treat the task as having no corpus file.
+- A task has no corpus only when a registered variant sets none and `getDefaultCorpus` returns nothing. Intro is the current case. The script reports that separately from tasks that load a default.
 - Tasks with no registered prod variants are omitted.
-- Memory-game and intro have no corpus file. That is expected.
 - If credentials fail, report the error. Do not invent links.
