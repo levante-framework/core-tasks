@@ -5,6 +5,7 @@ import type { InputCapability } from '../utils/detectInput';
  * @typedef {Object} TaskStore
  * @property {string} itemSelect - Identifier for the selected item, default is 'mfi'. Options include: ['mfi', 'random'].
  * @property {'information' | 'random'} storySelection - How ToM story groups are chosen, default is 'random'.
+ * @property {number} [randomStorySelectionSeed] - Optional seed for reproducible random ToM story selection.
  * @property {number} trialNumSubtask - Counter for trials in the current subtask, starting at 0.
  * @property {number} testTrialCount - Counter for test trials run, starting at 0.
  * @property {number} numIncorrect - Counter for incorrect responses, starting at 0.
@@ -83,6 +84,8 @@ import type { InputCapability } from '../utils/detectInput';
  * @property {Array} previousChoices - Array containing previously randomized order of choices for the current block.
  * @property {number} currentStoryGroup - The current story group to select trials from in the ToM CAT.
  * @property {Object} currentStoryBranch - The current story branch to select trials from in the ToM CAT.
+ * @property {number} randomStorySelectionSeed - The seed for the random story selection (for debugging reproducibility).
+ * @property {import('../tasks/shared/helpers/storySelectionMetadata').StorySelectionMetadata | null} storySelectionMetadata - Metadata for the currently active ToM story choice.
  * ------- SDS only -------
  * @property {StimulusType[]} sequentialTrials - Should be run sequentially in blocks by trial number in an SDS CAT.
  * @property {number} version - A version number for the task, default is 1. Can be used as a feature flag.
@@ -105,6 +108,7 @@ export type TaskStoreDataType = {
   } & Record<string, any>;
   numberOfStories: number;
   storySelection: 'information' | 'random';
+  randomStorySelectionSeed?: number;
   cat: boolean;
   heavyInstructions: boolean;
   semThreshold: number;
@@ -178,6 +182,7 @@ export const setTaskStore = (config: TaskStoreDataType) => {
     isCorrect: false,
     numberOfStories: config.numberOfStories,
     storySelection: config.storySelection,
+    randomStorySelectionSeed: config.randomStorySelectionSeed,
     testPhase: false,
     maxTime: config.maxTime,
     demoMode: config.demoMode,
@@ -190,6 +195,7 @@ export const setTaskStore = (config: TaskStoreDataType) => {
     version: config.version || 1,
     currentStoryGroup: 0,
     currentStoryBranch: null,
+    storySelectionMetadata: null,
     taskTimer: null,
     taskTimerPausedMs: 0,
     taskTimerPauseBeganAt: null,

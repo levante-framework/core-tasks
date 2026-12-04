@@ -68,6 +68,7 @@ const language = urlParams.get('lng');
 const pid = urlParams.get('pid');
 const numberOfStories = urlParams.get('numberOfStories') === null ? 3 : parseInt(urlParams.get('numberOfStories'), 10);
 const storySelection = urlParams.get('storySelection');
+const randomStorySelectionSeed = urlParams.get('randomStorySelectionSeed');
 const semThreshold = Number(urlParams.get('semThreshold') || '0');
 const startingTheta = Number(urlParams.get('theta') || '0');
 const priorMean = urlParams.get('priorMean') === null ? null : parseFloat(urlParams.get('priorMean'));
@@ -116,6 +117,7 @@ async function startWebApp() {
     cat,
     numberOfStories,
     storySelection,
+    randomStorySelectionSeed,
     semThreshold,
     startingTheta,
     priorMean,

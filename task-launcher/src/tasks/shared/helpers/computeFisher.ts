@@ -1,3 +1,5 @@
+import { Logger } from '../../../utils/logger';
+
 function computeFisher(item: StimulusType, theta: number) {
   const a: number = Number(item.discrimination);
   const b: number = Number(item.difficulty);
@@ -14,12 +16,15 @@ function computeFisher(item: StimulusType, theta: number) {
   return i;
 }
 
+// story information is average fisher information for all scored trials in the story
 export function computeStoryInformation(story: StimulusType[], theta: number) {
+  const storyBlockIndex = story[0].block_index;
+
   story = story.filter((item: StimulusType) => {
     return (
-      item.difficulty !== undefined &&
-      item.discrimination !== undefined &&
-      item.chance_level !== undefined &&
+      Number.isFinite(Number(item.difficulty)) &&
+      Number.isFinite(Number(item.discrimination)) &&
+      Number.isFinite(Number(item.chance_level)) &&
       item.assessmentStage === 'test_response'
     );
   });
