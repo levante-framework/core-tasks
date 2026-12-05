@@ -67,8 +67,12 @@ const maxTime = urlParams.get('maxTime') === null ? null : parseInt(urlParams.ge
 const language = urlParams.get('lng');
 const pid = urlParams.get('pid');
 const numberOfStories = urlParams.get('numberOfStories') === null ? 3 : parseInt(urlParams.get('numberOfStories'), 10);
+const storySelection = urlParams.get('storySelection');
+const randomStorySelectionSeed = urlParams.get('randomStorySelectionSeed');
 const semThreshold = Number(urlParams.get('semThreshold') || '0');
 const startingTheta = Number(urlParams.get('theta') || '0');
+const priorMean = urlParams.get('priorMean') === null ? null : parseFloat(urlParams.get('priorMean'));
+const priorSd = parseFloat(urlParams.get('priorSd') || '1');
 // `taskVersion` is deprecated; prefer `version` when both are present.
 const versionFromQuery = urlParams.get('version') === null ? null : parseInt(urlParams.get('version'), 10);
 const taskVersionFromQuery = urlParams.get('taskVersion') === null ? null : parseInt(urlParams.get('taskVersion'), 10);
@@ -114,8 +118,12 @@ async function startWebApp() {
     storeItemId,
     cat,
     numberOfStories,
+    storySelection,
+    randomStorySelectionSeed,
     semThreshold,
     startingTheta,
+    priorMean,
+    priorSd,
     heavyInstructions,
     demoMode,
     dev,

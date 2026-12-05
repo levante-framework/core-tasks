@@ -5,12 +5,20 @@ export function prepareTomCorpus(blockList: StimulusType[][], fCat: boolean) {
     return null;
   }
 
-  const taskIntro = blockList.flat().find((trial: StimulusType) => trial.itemId === 'ToM-intro');
-  const blockTransition = blockList.flat().find((trial: StimulusType) => trial.itemId === 'ToM-transition');
+  const downex = taskStore().heavyInstructions;
+
+  const taskIntro = blockList
+    .flat()
+    .find((trial: StimulusType) => trial.itemId === `ToM-intro${downex ? '-downex' : ''}`);
+  const blockTransition = blockList
+    .flat()
+    .find((trial: StimulusType) => trial.itemId === `ToM-transition${downex ? '-downex' : ''}`);
 
   blockList.forEach((block: StimulusType[], index: number) => {
     blockList[index] = block.filter(
-      (trial: StimulusType) => trial.itemId !== 'ToM-intro' && trial.itemId !== 'ToM-transition',
+      (trial: StimulusType) =>
+        trial.itemId !== `ToM-intro${downex ? '-downex' : ''}` &&
+        trial.itemId !== `ToM-transition${downex ? '-downex' : ''}`,
     );
   });
 

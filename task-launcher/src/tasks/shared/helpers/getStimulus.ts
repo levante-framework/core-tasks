@@ -1,40 +1,132 @@
+import seedrandom from 'seedrandom';
 import { mediaAssets } from '../../..';
 import { taskStore } from '../../../taskStore';
+import { Logger } from '../../../utils/logger';
 import { cat, jsPsych } from '../../taskSetup';
 import { checkEndTaskEarly, getActiveTaskElapsedMs } from './appTimer';
 import { camelize } from './camelize';
 import { withCatGuessing } from './getCorpus';
+import { buildStoryCandidates, type StorySelectionCandidate } from './storySelectionMetadata';
 
 // This function reads the corpus, calls the adaptive algorithm to select
 // the next item, stores it in a session variable, and removes it from the corpus
 // corpusType is the name of the subTask's corpus within corpusLetterAll[]
 
-export const getStimulus = (corpusType: string, blockNumber?: number, storyGroup?: number, randomize = false) => {
-  let itemSuggestion: any;
+export const getStimulus = (
+  corpusType: string,
+  blockNumber?: number,
+  storyGroup?: number,
+  storySelection?: 'random' | 'information',
+) => {
+  const seed = taskStore().randomStorySelectionSeed;
+  const rng = seedrandom(seed);
+
   const corpus = taskStore().corpora;
+  let selectionPool: StimulusType[] = corpus[corpusType];
+  let itemSuggestion: any;
+  let storySelectionCandidates: StorySelectionCandidate[] | undefined;
+
+  function selectAtRandom(selectionPool: StimulusType[]): void {
+    const nextItem = selectionPool[Math.floor(rng() * selectionPool.length)];
+    const remainingStimuli = corpus[corpusType].filter((stimulus: StimulusType) => stimulus.itemId !== nextItem.itemId);
+
+    itemSuggestion = {
+      nextStimulus: nextItem,
+      remainingStimuli: remainingStimuli,
+    };
+  }
 
   if (blockNumber != null) {
-    // if block number is specified, get next item from only the indicated block of the corpus
-    itemSuggestion = cat.findNextItem(withCatGuessing(corpus[corpusType][blockNumber]));
-  } else if (storyGroup != null) {
-    // if story group is specified (only for ToM), get next item from only the indicated story group of the corpus
-    const storyGroupStimuli = corpus[corpusType].filter((stimulus: StimulusType) => stimulus.storyGroup === storyGroup);
-
-    if (randomize) {
-      const nextItem = storyGroupStimuli[Math.floor(Math.random() * storyGroupStimuli.length)];
-      const remainingStimuli = corpus[corpusType].filter(
-        (stimulus: StimulusType) => stimulus.itemId !== nextItem.itemId,
-      );
-
-      itemSuggestion = {
-        nextStimulus: nextItem,
-        remainingStimuli: remainingStimuli,
-      };
+    const blockStimuli = corpus[corpusType][blockNumber];
+    if (blockStimuli?.length > 0) {
+      // if block number is specified, get next item from only the indicated block of the corpus
+      selectionPool = blockStimuli;
     } else {
-      itemSuggestion = cat.findNextItem(withCatGuessing(storyGroupStimuli));
+      Logger.getInstance().error(`Block ${blockNumber} not found in corpus`);
+    }
+  } else if (storyGroup != null) {
+    const storyGroupStimuli = corpus[corpusType].filter((stimulus: StimulusType) => stimulus.storyGroup === storyGroup);
+    if (storyGroupStimuli?.length > 0) {
+      // if story group is specified (only for ToM), get next item from only the indicated story group of the corpus
+      selectionPool = storyGroupStimuli;
+    } else {
+      Logger.getInstance().error(`Story group ${storyGroup} not found in corpus`);
+    }
+  }
+
+  if (storySelection === 'random') {
+    storySelectionCandidates = buildStoryCandidates(selectionPool, cat.theta);
+
+    const nextItem = selectionPool[Math.floor(rng() * selectionPool.length)];
+    const remainingStimuli = corpus[corpusType].filter((stimulus: StimulusType) => stimulus.itemId !== nextItem.itemId);
+
+    itemSuggestion = {
+      nextStimulus: nextItem,
+      remainingStimuli: remainingStimuli,
+    };
+  } else if (storySelection === 'information') {
+    const informationSelectionPool = selectionPool;
+    storySelectionCandidates = buildStoryCandidates(selectionPool, cat.theta);
+
+    if (storySelectionCandidates.length === 0 || storySelectionCandidates.every((story) => story.information === 0)) {
+      Logger.getInstance().capture('No stories with non-zero information scores in selection pool');
+    } else if (storyGroup != null) {
+      const topStories = [...storySelectionCandidates]
+        .sort((a, b) => b.information - a.information)
+        .slice(0, Math.min(2, storySelectionCandidates.length));
+      const topBlockIndices = new Set(topStories.map((s) => s.story));
+
+      selectionPool = informationSelectionPool.filter((stimulus) => topBlockIndices.has(stimulus.block_index));
+      if (selectionPool.length === 0) {
+        Logger.getInstance().error('No stimuli matched top-information stories in selection pool');
+      } else {
+        selectAtRandom(selectionPool);
+      }
+    } else {
+      const maxInformation = Math.max(...storySelectionCandidates.map((story) => story.information));
+      const highestInformation = storySelectionCandidates.find((story) => story.information === maxInformation);
+
+      if (highestInformation) {
+        const nextItem = selectionPool.find((stimulus) => stimulus.block_index === highestInformation.story);
+        if (nextItem) {
+          itemSuggestion = {
+            nextStimulus: nextItem,
+            remainingStimuli: selectionPool.filter((stimulus) => stimulus.itemId !== nextItem.itemId),
+          };
+        } else {
+          Logger.getInstance().error(
+            `Highest-information story block_index ${highestInformation.story} not found in selection pool`,
+          );
+        }
+      }
+    }
+
+    if (!itemSuggestion) {
+      Logger.getInstance().capture('Information-based story selection failed; falling back to random selection');
+      if (informationSelectionPool.length > 0) {
+        selectAtRandom(informationSelectionPool);
+      }
     }
   } else {
-    itemSuggestion = cat.findNextItem(withCatGuessing(corpus[corpusType]));
+    itemSuggestion = cat.findNextItem(withCatGuessing(selectionPool));
+  }
+
+  const chosenBlockIndex = itemSuggestion?.nextStimulus?.block_index;
+
+  if (
+    (storySelection === 'random' || storySelection === 'information') &&
+    storySelectionCandidates &&
+    chosenBlockIndex != null
+  ) {
+    taskStore('storySelectionMetadata', {
+      storySlot: taskStore().currentStoryGroup,
+      storyGroup,
+      thetaEstimate: cat.theta,
+      thetaSE: cat.seMeasurement,
+      candidates: storySelectionCandidates,
+      chosenStory: chosenBlockIndex,
+      seed,
+    });
   }
 
   const stimAudio = itemSuggestion.nextStimulus.audioFile;
