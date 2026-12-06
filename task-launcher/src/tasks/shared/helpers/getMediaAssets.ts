@@ -1,4 +1,5 @@
 import { camelize } from './camelize';
+import { retryTransient } from './retryTransient';
 
 type CategorizedObjectsType = {
   images: Record<string, string>;
@@ -27,7 +28,8 @@ export async function getMediaAssets(
   const parts = bucketName.split('/');
   const bucket = parts[0];
   const folder = parts.slice(1).join('/');
-  const baseUrl = `https://storage.googleapis.com/storage/v1/b/${bucket}/o?prefix=${folder}/`;
+  const listFields = 'fields=items(name,contentType),nextPageToken';
+  const baseUrl = `https://storage.googleapis.com/storage/v1/b/${bucket}/o?prefix=${folder}/&${listFields}`;
 
   let url = baseUrl;
   if (nextPageToken) {
@@ -39,9 +41,15 @@ export async function getMediaAssets(
   // add temporary fallback for en-US and de-DE until we have the correct folders in the bucket
   if (!data.items || data.items.length === 0) {
     if (folder === 'audio/en-US') {
-      data = await fetchListing(`https://storage.googleapis.com/storage/v1/b/${bucket}/o?prefix=audio/en/`, bucketName);
+      data = await fetchListing(
+        `https://storage.googleapis.com/storage/v1/b/${bucket}/o?prefix=audio/en/&${listFields}`,
+        bucketName,
+      );
     } else if (folder === 'audio/de-DE') {
-      data = await fetchListing(`https://storage.googleapis.com/storage/v1/b/${bucket}/o?prefix=audio/de/`, bucketName);
+      data = await fetchListing(
+        `https://storage.googleapis.com/storage/v1/b/${bucket}/o?prefix=audio/de/&${listFields}`,
+        bucketName,
+      );
     }
   }
 
@@ -71,11 +79,16 @@ export async function getMediaAssets(
 }
 
 async function fetchListing(url: string, bucketName: string): Promise<ResponseDataType> {
-  const response = await fetch(url);
-  if (!response.ok) {
-    throw new Error(`GCS listing failed for ${bucketName} (${response.status} ${response.statusText})`);
-  }
-  return response.json();
+  return retryTransient(async () => {
+    const response = await fetch(url);
+    if (!response.ok) {
+      throw Object.assign(
+        new Error(`GCS listing failed for ${bucketName} (${response.status} ${response.statusText})`),
+        { status: response.status },
+      );
+    }
+    return response.json();
+  });
 }
 
 function isLanguageAndDeviceValid(filePath: string, languageCode: string, taskName: string) {
