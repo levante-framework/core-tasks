@@ -170,7 +170,7 @@ export const setSharedConfig = async (
     showAudioKeys: !!showAudioKeys,
     numberOfStories: Number(numberOfStories) || 3,
     storySelection: resolvedStorySelection,
-    randomStorySelectionSeed: hashString(String(firekit?.run?.runRef?.id) || String(randomStorySelectionSeed) || ''),
+    randomStorySelectionSeed: hashString(String(firekit?.run?.runRef?.id || randomStorySelectionSeed || '')),
     semThreshold: Number(semThreshold),
     startingTheta: priorMeanPresent ? Number(priorMean) : Number(startingTheta),
     priorSd: Number(priorSd),
