@@ -15,6 +15,7 @@ type ItemSuggestion = {
 
 // rng for story selection in theory of mind
 let rng: () => number;
+let rngSeed: string;
 
 function selectTheoryOfMindStimulus(
   selectionPool: StimulusType[],
@@ -114,8 +115,11 @@ export const getStimulus = (
   storyGroup?: number,
   storySelection?: 'random' | 'information',
 ) => {
-  const seed = taskStore().randomStorySelectionSeed;
-  if (!rng) rng = seedrandom(seed);
+  const thisRunSeed = taskStore().randomStorySelectionSeed;
+  if (!rng || thisRunSeed !== rngSeed) {
+    rng = seedrandom(thisRunSeed);
+    rngSeed = thisRunSeed;
+  }
 
   const corpus = taskStore().corpora;
   let selectionPool: StimulusType[] = corpus[corpusType];
