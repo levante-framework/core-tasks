@@ -2,6 +2,8 @@ import jsPsychHTMLMultiResponse from '@jspsych-contrib/plugin-html-multi-respons
 import { taskStore } from '../../../taskStore';
 import { cat } from '../../taskSetup';
 import { getStimulus, startCatBlockTimer } from '../helpers';
+import { isCatBlockExhausted } from '../helpers/catBlockExhausted';
+import { finishTaskEarly } from './finishTaskEarly';
 
 // choosing the next stimulus from the corpus occurs during the fixation trial
 // prior to the actual display of the stimulus, where user response is collected
@@ -29,7 +31,26 @@ const fixationTrial = (corpusType?: string, blockNum?: number) => {
   };
 };
 
+function stopIfBlockExhausted(): boolean {
+  const currentBlock = taskStore().currentCatBlock ?? 0;
+  const blocks = taskStore().corpora?.stimulus ?? [];
+  const exhausted = isCatBlockExhausted({
+    itemsLeft: blocks[currentBlock]?.length ?? 0,
+    hasNextBlock: currentBlock + 1 < blocks.length,
+    theta: cat.theta,
+    nextBlockThreshold: taskStore().blockThresholds?.[0],
+  });
+  if (!exhausted) return false;
+  if (taskStore().effectiveStoppingRule !== 'blockExhausted') {
+    finishTaskEarly('blockExhausted');
+  }
+  return true;
+}
+
 function assignNextBlock() {
+  // Decide before shifting the threshold. A failed advance consumes it, so a later check would see the wrong cutoff.
+  if (stopIfBlockExhausted()) return;
+
   const thresholds: number[] = taskStore().blockThresholds;
   const nextBlockThreshold = thresholds.shift();
 
@@ -43,8 +64,8 @@ function assignNextBlock() {
 }
 
 function selectFromCurrentCatBlock() {
-  const currentCatBlock = taskStore().currentCatBlock;
-  getStimulus('stimulus', currentCatBlock);
+  if (stopIfBlockExhausted()) return;
+  getStimulus('stimulus', taskStore().currentCatBlock);
 }
 
 function selectFromStoryGroup() {

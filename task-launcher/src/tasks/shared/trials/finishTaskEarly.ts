@@ -12,7 +12,13 @@ function addSpinner() {
   stimContainer.innerHTML = loader;
 }
 
-export function finishTaskEarly(effectiveStoppingRule: 'timeOut' | 'errorOut') {
+const earlyStopMessage = {
+  timeOut: 'Task finished: user reached max time',
+  errorOut: 'Task finished: user reached max incorrect answers',
+  blockExhausted: 'Task finished: no items left in the block and theta is below the next block',
+} as const;
+
+export function finishTaskEarly(effectiveStoppingRule: keyof typeof earlyStopMessage) {
   taskStore('effectiveStoppingRule', effectiveStoppingRule);
 
   const t = taskStore().translations;
@@ -38,12 +44,7 @@ export function finishTaskEarly(effectiveStoppingRule: 'timeOut' | 'errorOut') {
     window.addEventListener('click', handleExit);
     window.addEventListener('keydown', handleExit);
     const logger = Logger.getInstance();
-    const message =
-      effectiveStoppingRule === 'timeOut'
-        ? 'Task finished: user reached max time'
-        : 'Task finished: user reached max incorrect answers';
-
-    logger.capture(message, {
+    logger.capture(earlyStopMessage[effectiveStoppingRule], {
       taskName: taskStore().task,
       taskFinished: taskStore().taskComplete,
     });
