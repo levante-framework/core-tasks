@@ -5,7 +5,7 @@ function computeFisher(item: StimulusType, theta: number) {
 
   const l = 1 / (1 + Math.exp(-a * (theta - b)));
   const p = c + (1 - c) * l;
-  const i = ((a * a * ((1 - c) * (1 - c) * l * l * (1 - l) * (1 - l))) / p) * (1 - p);
+  const i = (a * a * ((1 - c) * (1 - c) * l * l * (1 - l) * (1 - l))) / (p * (1 - p));
 
   if (p === 0 || p === 1) {
     return 0;
