@@ -1,6 +1,6 @@
 import jsPsychHTMLMultiResponse from '@jspsych-contrib/plugin-html-multi-response';
 import { taskStore } from '../../../taskStore';
-import { cat } from '../../taskSetup';
+import { cat, jsPsych } from '../../taskSetup';
 import { getStimulus, startCatBlockTimer } from '../helpers';
 import { isCatBlockExhausted } from '../helpers/catBlockExhausted';
 import { finishTaskEarly } from './finishTaskEarly';
@@ -48,15 +48,17 @@ function stopIfBlockExhausted(): boolean {
 }
 
 function assignNextBlock() {
-  // Decide before shifting the threshold. A failed advance consumes it, so a later check would see the wrong cutoff.
+  // Leave the cutoff in place unless this block actually advances. Dropping it on a
+  // failed advance makes a later exhaustion check use the following block's threshold.
   if (stopIfBlockExhausted()) return;
 
   const thresholds: number[] = taskStore().blockThresholds;
-  const nextBlockThreshold = thresholds.shift();
+  const nextBlockThreshold = thresholds[0];
 
   let nextBlock = taskStore().currentCatBlock;
   if (nextBlockThreshold && cat.theta >= nextBlockThreshold) {
     nextBlock++;
+    thresholds.shift();
   }
 
   taskStore('currentCatBlock', nextBlock);
@@ -65,7 +67,17 @@ function assignNextBlock() {
 
 function selectFromCurrentCatBlock() {
   if (stopIfBlockExhausted()) return;
-  getStimulus('stimulus', taskStore().currentCatBlock);
+
+  const currentBlock = taskStore().currentCatBlock ?? 0;
+  const itemsLeft = taskStore().corpora?.stimulus?.[currentBlock]?.length ?? 0;
+  // Empty, but theta clears the real next cutoff. Skip this stimulus so the section
+  // boundary can advance.
+  if (itemsLeft === 0) {
+    jsPsych.endCurrentTimeline();
+    return;
+  }
+
+  getStimulus('stimulus', currentBlock);
 }
 
 function selectFromStoryGroup() {
