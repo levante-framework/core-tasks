@@ -38,7 +38,7 @@ export default function buildTOMTimeline(
   const initialTimeline = initTimeline(config, enterFullscreen);
   const translations: Record<string, string> = taskStore().translations;
   const validationErrorMap: Record<string, string> = {};
-  const runCat = taskStore().runCat || taskStore().version === 2;
+  const runCat = taskStore().runCat;
 
   const corpus: StimulusType[] = downex ? taskStore().corpora.downex : taskStore().corpora.stimulus;
 
@@ -67,7 +67,7 @@ export default function buildTOMTimeline(
   const timeline = [initialPreload, initialTimeline];
 
   const blockList: StimulusType[][] = prepareMultiBlockCat(corpus, false);
-  const fillerTrials = prepareTomCorpus(blockList, runCat);
+  const fillerTrials = prepareTomCorpus(blockList, runCat, downex);
   const storyGroups = prepareStoryGroups(corpus, runCat);
 
   const batchedMediaAssets = batchMediaAssets(
