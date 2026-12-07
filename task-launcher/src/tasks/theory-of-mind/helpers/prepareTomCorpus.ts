@@ -1,11 +1,9 @@
 import { taskStore } from '../../../taskStore';
 
-export function prepareTomCorpus(blockList: StimulusType[][], fCat: boolean) {
+export function prepareTomCorpus(blockList: StimulusType[][], fCat: boolean, downex: boolean) {
   if (!fCat) {
     return null;
   }
-
-  const downex = taskStore().heavyInstructions;
 
   const taskIntro = blockList
     .flat()
