@@ -163,7 +163,7 @@ export const getStimulus = (
         thetaSE: cat.seMeasurement,
         candidates: storySelectionCandidates,
         chosenStory: chosenBlockIndex,
-        seed,
+        thisRunSeed,
       });
     }
   } else {
