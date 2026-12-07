@@ -9,6 +9,7 @@ import type { TaskStoreDataType } from '../../../taskStore';
 import { Logger } from '../../../utils';
 import { camelize } from './camelize';
 import { getAge } from './getAge';
+import { hashString } from './hashStringToInt';
 import { isRoarApp } from './isRoarApp';
 
 export const DEFAULT_LAYOUT_CONFIG: LayoutConfigType = {
@@ -169,7 +170,7 @@ export const setSharedConfig = async (
     showAudioKeys: !!showAudioKeys,
     numberOfStories: Number(numberOfStories) || 3,
     storySelection: resolvedStorySelection,
-    randomStorySelectionSeed: Number(firekit?.run?.runRef?.id || randomStorySelectionSeed),
+    randomStorySelectionSeed: hashString(firekit?.run?.runRef?.id || randomStorySelectionSeed),
     semThreshold: Number(semThreshold),
     startingTheta: priorMeanPresent ? Number(priorMean) : Number(startingTheta),
     priorSd: Number(priorSd),

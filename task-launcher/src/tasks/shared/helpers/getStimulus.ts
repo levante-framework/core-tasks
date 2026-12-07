@@ -13,13 +13,15 @@ type ItemSuggestion = {
   remainingStimuli: StimulusType[];
 };
 
+// rng for story selection in theory of mind
+let rng: () => number;
+
 function selectTheoryOfMindStimulus(
   selectionPool: StimulusType[],
   corpus: Record<string, StimulusType[]>,
   corpusType: string,
   storyGroup: number | undefined,
   storySelection: 'random' | 'information' | undefined,
-  rng: () => number,
 ): { itemSuggestion?: ItemSuggestion; storySelectionCandidates?: StorySelectionCandidate[] } {
   if (selectionPool.length === 0) {
     throw new Error('Theory of mind stimulus selection pool is empty');
@@ -113,7 +115,7 @@ export const getStimulus = (
   storySelection?: 'random' | 'information',
 ) => {
   const seed = taskStore().randomStorySelectionSeed;
-  const rng = seedrandom(seed);
+  if (!rng) rng = seedrandom(seed);
 
   const corpus = taskStore().corpora;
   let selectionPool: StimulusType[] = corpus[corpusType];
@@ -139,7 +141,7 @@ export const getStimulus = (
   }
 
   if (taskStore().task === 'theory-of-mind') {
-    const tomSelection = selectTheoryOfMindStimulus(selectionPool, corpus, corpusType, storyGroup, storySelection, rng);
+    const tomSelection = selectTheoryOfMindStimulus(selectionPool, corpus, corpusType, storyGroup, storySelection);
     itemSuggestion = tomSelection.itemSuggestion;
     storySelectionCandidates = tomSelection.storySelectionCandidates;
 
