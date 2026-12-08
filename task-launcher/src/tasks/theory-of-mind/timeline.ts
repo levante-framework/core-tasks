@@ -41,10 +41,12 @@ export default function buildTOMTimeline(
   const runCat = taskStore().runCat;
 
   const corpus: StimulusType[] = downex ? taskStore().corpora.downex : taskStore().corpora.stimulus;
+  // order matters: first trial is task intro, second is block transition
+  const fillerTrialIds = downex ? ['ToM-intro-downex', 'ToM-transition-downex'] : ['ToM-intro', 'ToM-transition'];
 
   const layoutConfigMap: Record<string, LayoutConfigType> = {};
   for (const c of corpus) {
-    const { itemConfig, errorMessages } = getLayoutConfig(c, translations, mediaAssets, runCat);
+    const { itemConfig, errorMessages } = getLayoutConfig(c, translations, mediaAssets, runCat, fillerTrialIds);
     layoutConfigMap[c.itemId] = itemConfig;
     if (errorMessages.length) {
       validationErrorMap[c.itemId] = errorMessages.join('; ');
@@ -67,7 +69,7 @@ export default function buildTOMTimeline(
   const timeline = [initialPreload, initialTimeline];
 
   const blockList: StimulusType[][] = prepareMultiBlockCat(corpus, false);
-  const fillerTrials = prepareTomCorpus(blockList, runCat, downex);
+  const fillerTrials = prepareTomCorpus(blockList, runCat, fillerTrialIds);
   const storyGroups = prepareStoryGroups(corpus, runCat);
 
   const batchedMediaAssets = batchMediaAssets(

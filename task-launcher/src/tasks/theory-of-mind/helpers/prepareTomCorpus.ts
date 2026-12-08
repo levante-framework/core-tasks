@@ -1,23 +1,15 @@
 import { taskStore } from '../../../taskStore';
 
-export function prepareTomCorpus(blockList: StimulusType[][], fCat: boolean, downex: boolean) {
+export function prepareTomCorpus(blockList: StimulusType[][], fCat: boolean, fillerTrialIds: string[]) {
   if (!fCat) {
     return null;
   }
 
-  const taskIntro = blockList
-    .flat()
-    .find((trial: StimulusType) => trial.itemId === `ToM-intro${downex ? '-downex' : ''}`);
-  const blockTransition = blockList
-    .flat()
-    .find((trial: StimulusType) => trial.itemId === `ToM-transition${downex ? '-downex' : ''}`);
+  const taskIntro = blockList.flat().find((trial: StimulusType) => trial.itemId === fillerTrialIds[0]);
+  const blockTransition = blockList.flat().find((trial: StimulusType) => trial.itemId === fillerTrialIds[1]);
 
   blockList.forEach((block: StimulusType[], index: number) => {
-    blockList[index] = block.filter(
-      (trial: StimulusType) =>
-        trial.itemId !== `ToM-intro${downex ? '-downex' : ''}` &&
-        trial.itemId !== `ToM-transition${downex ? '-downex' : ''}`,
-    );
+    blockList[index] = block.filter((trial: StimulusType) => !fillerTrialIds.includes(trial.itemId));
   });
 
   const sequentialTrials: StimulusType[] = [];
