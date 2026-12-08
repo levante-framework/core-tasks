@@ -1,15 +1,17 @@
 import seedrandom from 'seedrandom';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Logger } from '../../../utils/logger';
 import { jsPsych } from '../../taskSetup';
 import { checkEndTaskEarly } from './appTimer';
 import { getStimulus } from './getStimulus';
+import * as storySelectionMetadata from './storySelectionMetadata';
 import { buildStoryCandidates } from './storySelectionMetadata';
 
 const storeState: Record<string, unknown> = {};
 
-const { findNextItemMock } = vi.hoisted(() => ({
+const { findNextItemMock, catTheta } = vi.hoisted(() => ({
   findNextItemMock: vi.fn(),
+  catTheta: 0,
 }));
 
 vi.mock('../../../taskStore', () => {
@@ -33,7 +35,7 @@ vi.mock('../../taskSetup', () => ({
     endCurrentTimeline: vi.fn(),
   },
   cat: {
-    theta: 0,
+    theta: catTheta,
     seMeasurement: 0.25,
     findNextItem: findNextItemMock,
   },
@@ -47,14 +49,6 @@ vi.mock('./appTimer', () => ({
   checkEndTaskEarly: vi.fn().mockResolvedValue(undefined),
   getActiveTaskElapsedMs: vi.fn(() => 0),
 }));
-
-vi.mock('./storySelectionMetadata', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('./storySelectionMetadata')>();
-  return {
-    ...actual,
-    buildStoryCandidates: vi.fn(),
-  };
-});
 
 function makeStimulus(itemId: string, overrides: Partial<StimulusType> = {}): StimulusType {
   return {
@@ -86,12 +80,14 @@ function expectedRandomPick<T>(seed: string, pool: T[]): T {
 describe('getStimulus', () => {
   const captureMock = vi.fn();
   const errorMock = vi.fn();
+  let storySelectionSeedCounter = 0;
 
   beforeEach(() => {
     for (const key of Object.keys(storeState)) {
       delete storeState[key];
     }
-    storeState.randomStorySelectionSeed = 'deterministic-seed';
+    storySelectionSeedCounter += 1;
+    storeState.randomStorySelectionSeed = `deterministic-seed-${storySelectionSeedCounter}`;
     storeState.maxTime = 60;
     storeState.isPaused = false;
     storeState.currentStoryGroup = 0;
@@ -99,7 +95,6 @@ describe('getStimulus', () => {
     storeState.runCat = true;
 
     findNextItemMock.mockReset();
-    vi.mocked(buildStoryCandidates).mockReset();
     vi.mocked(checkEndTaskEarly).mockClear();
     vi.mocked(jsPsych.pauseExperiment).mockClear();
     vi.mocked(jsPsych.resumeExperiment).mockClear();
@@ -110,6 +105,10 @@ describe('getStimulus', () => {
     vi.spyOn(Logger.getInstance(), 'error').mockImplementation(errorMock);
     captureMock.mockClear();
     errorMock.mockClear();
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
   });
 
   it('selects from a block-indexed corpus using CAT when no story selection mode is set', () => {
@@ -156,11 +155,6 @@ describe('getStimulus', () => {
       makeStimulus('s3', { block_index: 3 }),
     ];
     storeState.corpora = flatCorpus(...pool);
-    vi.mocked(buildStoryCandidates).mockReturnValue([
-      { story: 1, information: 1 },
-      { story: 2, information: 2 },
-      { story: 3, information: 3 },
-    ]);
 
     getStimulus('stimulus', undefined, undefined, 'random');
 
@@ -170,8 +164,8 @@ describe('getStimulus', () => {
     expect((storeState.corpora as { stimulus: StimulusType[] }).stimulus).toEqual(remaining);
     expect(storeState.storySelectionMetadata).toMatchObject({
       chosenStory: expected.block_index,
-      candidates: expect.any(Array),
-      seed: 'deterministic-seed',
+      candidates: buildStoryCandidates(pool, catTheta),
+      thisRunSeed: storeState.randomStorySelectionSeed,
     });
     expect(findNextItemMock).not.toHaveBeenCalled();
   });
@@ -184,10 +178,6 @@ describe('getStimulus', () => {
     ];
     const groupTwo = [makeStimulus('g2-a', { block_index: 20, storyGroup: 2 })];
     storeState.corpora = flatCorpus(...groupOne, ...groupTwo);
-    vi.mocked(buildStoryCandidates).mockReturnValue([
-      { story: 10, information: 1 },
-      { story: 11, information: 2 },
-    ]);
 
     getStimulus('stimulus', undefined, 1, 'random');
 
@@ -196,19 +186,16 @@ describe('getStimulus', () => {
     expect(storeState.storySelectionMetadata).toMatchObject({
       storyGroup: 1,
       chosenStory: expected.block_index,
+      candidates: buildStoryCandidates(groupOne, catTheta),
     });
   });
 
   it('picks the highest-information story when storySelection is information without a story group', () => {
     storeState.task = 'theory-of-mind';
-    const low = makeStimulus('low', { block_index: 1 });
-    const high = makeStimulus('high', { block_index: 2 });
+    const low = makeStimulus('low', { block_index: 1, difficulty: 3 });
+    const high = makeStimulus('high', { block_index: 2, difficulty: 0 });
     const pool = [low, high];
     storeState.corpora = flatCorpus(...pool);
-    vi.mocked(buildStoryCandidates).mockReturnValue([
-      { story: 1, information: 0.5 },
-      { story: 2, information: 3 },
-    ]);
 
     getStimulus('stimulus', undefined, undefined, 'information');
 
@@ -222,16 +209,11 @@ describe('getStimulus', () => {
 
   it('randomly selects among the top two information stories when a story group is set', () => {
     storeState.task = 'theory-of-mind';
-    const storyA = makeStimulus('story-a', { block_index: 1, storyGroup: 1 });
-    const storyB = makeStimulus('story-b', { block_index: 2, storyGroup: 1 });
-    const storyC = makeStimulus('story-c', { block_index: 3, storyGroup: 1 });
+    const storyA = makeStimulus('story-a', { block_index: 1, storyGroup: 1, discrimination: 3 });
+    const storyB = makeStimulus('story-b', { block_index: 2, storyGroup: 1, discrimination: 2 });
+    const storyC = makeStimulus('story-c', { block_index: 3, storyGroup: 1, discrimination: 0.5 });
     const narrowedPool = [storyA, storyB, storyC];
     storeState.corpora = flatCorpus(...narrowedPool, makeStimulus('other-group', { block_index: 9, storyGroup: 2 }));
-    vi.mocked(buildStoryCandidates).mockReturnValue([
-      { story: 1, information: 5 },
-      { story: 2, information: 4 },
-      { story: 3, information: 1 },
-    ]);
 
     getStimulus('stimulus', undefined, 1, 'information');
 
@@ -244,12 +226,11 @@ describe('getStimulus', () => {
 
   it('falls back to random selection when all story information scores are zero', () => {
     storeState.task = 'theory-of-mind';
-    const pool = [makeStimulus('a', { block_index: 1 }), makeStimulus('b', { block_index: 2 })];
+    const pool = [
+      makeStimulus('a', { block_index: 1, assessmentStage: 'practice_response' }),
+      makeStimulus('b', { block_index: 2, assessmentStage: 'practice_response' }),
+    ];
     storeState.corpora = flatCorpus(...pool);
-    vi.mocked(buildStoryCandidates).mockReturnValue([
-      { story: 1, information: 0 },
-      { story: 2, information: 0 },
-    ]);
 
     getStimulus('stimulus', undefined, undefined, 'information');
 
@@ -265,7 +246,7 @@ describe('getStimulus', () => {
     storeState.task = 'theory-of-mind';
     const pool = [makeStimulus('a', { block_index: 1 }), makeStimulus('b', { block_index: 2 })];
     storeState.corpora = flatCorpus(...pool);
-    vi.mocked(buildStoryCandidates).mockReturnValue([{ story: 99, information: 10 }]);
+    vi.spyOn(storySelectionMetadata, 'buildStoryCandidates').mockReturnValue([{ story: 99, information: 10 }]);
 
     getStimulus('stimulus', undefined, undefined, 'information');
 
@@ -281,7 +262,7 @@ describe('getStimulus', () => {
     storeState.task = 'theory-of-mind';
     const pool = [makeStimulus('orphan', { block_index: 5, storyGroup: 1 })];
     storeState.corpora = flatCorpus(...pool);
-    vi.mocked(buildStoryCandidates).mockReturnValue([
+    vi.spyOn(storySelectionMetadata, 'buildStoryCandidates').mockReturnValue([
       { story: 1, information: 2 },
       { story: 2, information: 1 },
     ]);
@@ -300,14 +281,13 @@ describe('getStimulus', () => {
     storeState.corpora = flatCorpus();
 
     expect(() => getStimulus('stimulus', undefined, undefined, 'random')).toThrow(
-      'Theory of mind selection pool is empty',
+      'Theory of mind stimulus selection pool is empty',
     );
   });
 
   it('pauses for the time check and stores the next stimulus', () => {
     storeState.task = 'theory-of-mind';
     storeState.corpora = flatCorpus(makeStimulus('only'));
-    vi.mocked(buildStoryCandidates).mockReturnValue([{ story: 1, information: 1 }]);
 
     getStimulus('stimulus', undefined, undefined, 'random');
 
