@@ -2,7 +2,7 @@
 
 function visitTaskWithLocaleAndEnterFullscreen(task, lng, params = []) {
   const paramString = params.length ? `&${params.join('&')}` : '';
-  cy.visit(`http://localhost:8080/?task=${task}&lng=${lng}${paramString}`);
+  cy.visit(`http://localhost:8080/?dev=true&task=${task}&lng=${lng}${paramString}`);
   cy.get('button.primary', { timeout: 120000 }).should('be.visible').first().realClick();
 }
 

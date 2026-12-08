@@ -9,7 +9,7 @@ URL pattern:
 
 Update this file with the refresh-live-corpora skill, or `node utilities/render-live-corpora.mjs prod`. Do not edit it by hand.
 
-_Last refreshed 2026-11-20T13:52:35+00:00 from **prod** variants (`tasks/{taskId}/variants` where `registered == true`)._
+_Last refreshed 2026-12-04T11:26:06+00:00 from **prod** variants (`tasks/{taskId}/variants` where `registered == true`)._
 
 ## Math (`egma-math`)
 
@@ -84,13 +84,17 @@ _Last refreshed 2026-11-20T13:52:35+00:00 from **prod** variants (`tasks/{taskId
 
 7 registered variants.
 
-No corpus file. Trials are defined in the task code.
+| Corpus | Languages | Variants | How chosen | File |
+| --- | --- | --- | --- | --- |
+| `hearts-and-flowers-item-bank` | `de-DE`, `en-GB`, `en-US`, `es-AR`, `es-CO`, `es-PE`, `nl-NL` | 7 | code default (`config.ts`); variants omit `params.corpus` | [hearts-and-flowers-item-bank.csv](https://storage.googleapis.com/levante-assets-prod/corpus/hearts-and-flowers/hearts-and-flowers-item-bank.csv?alt=media) |
 
 ## Memory (`memory-game`)
 
 7 registered variants.
 
-No corpus file. Trials are defined in the task code.
+| Corpus | Languages | Variants | How chosen | File |
+| --- | --- | --- | --- | --- |
+| `memory-game-item-bank` | `de-DE`, `en-GB`, `en-US`, `es-AR`, `es-CO`, `es-PE`, `nl-NL` | 7 | code default (`config.ts`); variants omit `params.corpus` | [memory-game-item-bank.csv](https://storage.googleapis.com/levante-assets-prod/corpus/memory-game/memory-game-item-bank.csv?alt=media) |
 
 ## Intro (`intro`)
 

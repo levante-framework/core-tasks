@@ -91,6 +91,8 @@ const bubblePracticeAgeLimit =
 
 // if running in demo mode, no data will be saved to Firestore
 const demoMode = DEMO;
+// Demo launches use prod assets unless the URL has dev=true
+const dev = stringToBoolean(urlParams.get('dev'));
 
 async function startWebApp() {
   const firekit = null;
@@ -116,6 +118,7 @@ async function startWebApp() {
     startingTheta,
     heavyInstructions,
     demoMode,
+    dev,
     version,
     debug,
     experimenterButtons,
