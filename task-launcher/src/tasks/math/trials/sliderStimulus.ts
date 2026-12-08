@@ -1,11 +1,10 @@
-//@ts-expect-error
-import { camelize } from '@bdelab/roar-utils';
 import HTMLSliderResponse from '@jspsych/plugin-html-slider-response';
 import _toNumber from 'lodash/toNumber';
 import { taskStore } from '../../../taskStore';
 import {
   addExperimenterButtons,
   addPracticeButtonListeners,
+  camelize,
   getParticipantUtilityButtonsHtml,
   PageAudioHandler,
   PageStateHandler,

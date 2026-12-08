@@ -3,10 +3,9 @@
  * stores the stimuli length and replay button state and modifier
  */
 
-//@ts-expect-error
-import { camelize } from '@bdelab/roar-utils';
 import { mediaAssets } from '../../..';
 import { jsPsych } from '../../taskSetup';
+import { camelize } from './camelize';
 
 export class PageStateHandler {
   audioFile: string | string[];
