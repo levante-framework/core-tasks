@@ -1,4 +1,4 @@
-const local_url = 'http://localhost:8080';
+const local_url = 'http://localhost:8080/?dev=true';
 
 describe('home page', () => {
   it('visits the home page', () => {

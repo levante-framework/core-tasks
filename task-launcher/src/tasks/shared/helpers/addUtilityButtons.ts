@@ -148,9 +148,11 @@ function onPause() {
 
   pageSetup?.onPause();
   const playButton = document.getElementById('play-button');
-  playButton?.addEventListener('click', () => {
-    onResume();
-  });
+  // #play-button is a persistent element reused across pause cycles, so remove
+  // any listener from a prior pause before re-adding to avoid resume firing
+  // (and logging) once per pause cycle.
+  playButton?.removeEventListener('click', onResume);
+  playButton?.addEventListener('click', onResume);
 
   PageAudioHandler.stopAndDisconnectNode(true);
 
@@ -169,6 +171,8 @@ function onPause() {
       clearTimeout(timeout);
     });
   }
+
+  logExperimenterButton('Experimenter paused task');
 }
 
 function onResume() {
@@ -199,6 +203,15 @@ function onResume() {
     replayButton.click();
     replayButton.disabled = true;
   }
+
+  logExperimenterButton('Experimenter resumed task');
+}
+
+function logExperimenterButton(name: string) {
+  const logger = Logger.getInstance();
+  logger.capture(name, {
+    taskName: taskStore().task,
+  });
 }
 
 function onExit() {
