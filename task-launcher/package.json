@@ -52,7 +52,7 @@
     "@jspsych/plugin-fullscreen": "^1.1.0",
     "@jspsych/plugin-html-slider-response": "^1.1.3",
     "@jspsych/plugin-preload": "^1.1.3",
-    "@levante-framework/firekit": "^10.0.0",
+    "@levante-framework/firekit": "^10.1.0",
     "@sentry/browser": "^10.78.0",
     "cypress-real-events": "^1.15.1",
     "driver.js": "^1.8.0",
