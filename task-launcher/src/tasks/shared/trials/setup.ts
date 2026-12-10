@@ -48,7 +48,6 @@ function stopIfBlockExhausted(): boolean {
 }
 
 function assignNextBlock() {
-  
   if (stopIfBlockExhausted()) return;
 
   const thresholds: number[] = taskStore().blockThresholds;

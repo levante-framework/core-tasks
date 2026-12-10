@@ -15,7 +15,6 @@ export function isCatBlockExhausted({
   nextBlockThreshold?: number;
 }): boolean {
   if (itemsLeft > 0 || !hasNextBlock) return false;
-  const canAdvance =
-    nextBlockThreshold != null && !Number.isNaN(nextBlockThreshold) && theta >= nextBlockThreshold;
+  const canAdvance = nextBlockThreshold != null && !Number.isNaN(nextBlockThreshold) && theta >= nextBlockThreshold;
   return !canAdvance;
 }
