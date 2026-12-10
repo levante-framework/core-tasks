@@ -29,6 +29,12 @@ const responseAudioKeys = [
 let startTime: number;
 let selectedButtonIndex: number;
 
+function setChoiceReplayButtonsDisabled(disabled: boolean) {
+  document.querySelectorAll('.replay-btn').forEach((btn) => {
+    (btn as HTMLButtonElement).disabled = disabled;
+  });
+}
+
 async function staggerButtonsAndRevealOkButton(
   pageStateHandler: PageStateHandler,
   responseButtonChildren: NodeListOf<Element>,
@@ -36,6 +42,10 @@ async function staggerButtonsAndRevealOkButton(
   stim: StimulusType,
   itemLayoutConfig: LayoutConfigType,
 ) {
+  // Choice audio replays must stay disabled while the prompt and staggered choice audio play,
+  // otherwise they overlap (and stopping a staggered clip would advance the stagger chain)
+  setChoiceReplayButtonsDisabled(true);
+
   // Handle the staggered buttons
   await handleStaggeredButtons(
     pageStateHandler,
@@ -45,10 +55,7 @@ async function staggerButtonsAndRevealOkButton(
     itemLayoutConfig.isInstructionTrial,
     true,
   );
-  const replayButtons = document.querySelectorAll('.replay-btn');
-  replayButtons.forEach((btn) => {
-    (btn as HTMLButtonElement).disabled = false;
-  });
+  setChoiceReplayButtonsDisabled(false);
   // disable demo buttons
   if (itemLayoutConfig.isInstructionTrial) {
     responseButtonChildren.forEach((button) => {
@@ -236,6 +243,12 @@ export const surveyItem = ({
         });
       }
 
+      const promptReplayButton = document.getElementById(replayButtonHtmlId);
+      // Stop any choice audio when the prompt replays so the two don't overlap
+      promptReplayButton?.addEventListener('click', () => {
+        PageAudioHandler.stopAndDisconnectNode(true);
+      });
+
       if (itemLayoutConfig.isStaggered) {
         staggerButtonsAndRevealOkButton(
           pageStateHandler,
@@ -245,7 +258,6 @@ export const surveyItem = ({
           itemLayoutConfig,
         );
 
-        const promptReplayButton = document.getElementById('replay-btn-revisited');
         promptReplayButton?.addEventListener('click', () => {
           staggerButtonsAndRevealOkButton(
             pageStateHandler,
