@@ -16,6 +16,8 @@ type ResponseDataType = {
   nextPageToken?: string;
 };
 
+const LIST_FIELDS = 'items(name,contentType),nextPageToken';
+
 export async function getMediaAssets(
   bucketName: string,
   whitelist: Record<string, any> = {},
@@ -27,23 +29,14 @@ export async function getMediaAssets(
   const parts = bucketName.split('/');
   const bucket = parts[0];
   const folder = parts.slice(1).join('/');
-  const baseUrl = `https://storage.googleapis.com/storage/v1/b/${bucket}/o?prefix=${folder}/`;
+  const baseUrl = `https://storage.googleapis.com/storage/v1/b/${bucket}/o?prefix=${folder}/&fields=${LIST_FIELDS}`;
 
   let url = baseUrl;
   if (nextPageToken) {
     url += `&pageToken=${nextPageToken}`;
   }
 
-  let data: ResponseDataType = await fetchListing(url, bucketName);
-
-  // add temporary fallback for en-US and de-DE until we have the correct folders in the bucket
-  if (!data.items || data.items.length === 0) {
-    if (folder === 'audio/en-US') {
-      data = await fetchListing(`https://storage.googleapis.com/storage/v1/b/${bucket}/o?prefix=audio/en/`, bucketName);
-    } else if (folder === 'audio/de-DE') {
-      data = await fetchListing(`https://storage.googleapis.com/storage/v1/b/${bucket}/o?prefix=audio/de/`, bucketName);
-    }
-  }
+  const data: ResponseDataType = await fetchListing(url, bucketName);
 
   data.items?.forEach((item) => {
     if (isLanguageAndDeviceValid(item.name, language, taskName) && isWhitelisted(item.name, whitelist)) {

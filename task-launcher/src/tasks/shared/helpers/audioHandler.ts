@@ -49,17 +49,19 @@ export class PageAudioHandler {
     const { onEnded } = config;
 
     let resolvedAudioKey = audioKey;
-    let audioUri = mediaAssets.audio[camelize(audioKey)] || mediaAssets.audio.nullAudio;
+    // callers pass both kebab-case corpus keys and camelCase asset keys for the same clip
+    const normalizedAudioKey = camelize(audioKey);
+    let audioUri = mediaAssets.audio[normalizedAudioKey] || mediaAssets.audio.nullAudio;
 
     // check for repeat audio
-    if (PageAudioHandler.audioKey === audioKey && enabled) {
+    if (PageAudioHandler.audioKey === normalizedAudioKey && enabled) {
       PageAudioHandler.replays++;
     } else if (enabled) {
       PageAudioHandler.replays = 0;
     }
 
     if (setClassAudioField) {
-      PageAudioHandler.audioKey = audioKey;
+      PageAudioHandler.audioKey = normalizedAudioKey;
       PageAudioHandler.audioUri = audioUri;
     }
 
