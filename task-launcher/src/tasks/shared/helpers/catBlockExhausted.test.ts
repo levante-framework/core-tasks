@@ -23,4 +23,8 @@ describe('isCatBlockExhausted', () => {
       true,
     );
   });
+
+  it('is true when the next block threshold is NaN', () => {
+    expect(isCatBlockExhausted({ itemsLeft: 0, hasNextBlock: true, theta: 2, nextBlockThreshold: NaN })).toBe(true);
+  });
 });
