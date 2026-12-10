@@ -6,9 +6,7 @@ import { PageAudioHandler } from './audioHandler';
 import { camelize } from './camelize';
 import type { PageStateHandler } from './PageStateHandler';
 
-let staggerEnabled = true;
 let playbackGeneration = 0;
-let staggerTimeout: ReturnType<typeof setTimeout> | null = null;
 let replayEnableTimeout: ReturnType<typeof setTimeout> | null = null;
 const revealTimeouts: ReturnType<typeof setTimeout>[] = [];
 const scheduledSources: AudioBufferSourceNode[] = [];
@@ -18,7 +16,7 @@ function superseded(): Promise<void> {
 }
 
 function stillCurrent(generation: number, currentTrialId?: string) {
-  if (!staggerEnabled || generation !== playbackGeneration) return false;
+  if (generation !== playbackGeneration) return false;
   if (!currentTrialId) return true;
   return taskStore().nextStimulus?.itemId === currentTrialId;
 }
@@ -39,16 +37,12 @@ function releaseSource(source: AudioBufferSourceNode) {
 
 function stopScheduledPlayback() {
   playbackGeneration += 1;
-  if (staggerTimeout) clearTimeout(staggerTimeout);
-  staggerTimeout = null;
   if (replayEnableTimeout) clearTimeout(replayEnableTimeout);
   replayEnableTimeout = null;
   for (const timeout of revealTimeouts) clearTimeout(timeout);
   revealTimeouts.length = 0;
   const sources = scheduledSources.splice(0, scheduledSources.length);
   for (const source of sources) releaseSource(source);
-  taskStore('staggerTimeout', undefined);
-  taskStore('replayEnableTimeout', undefined);
 }
 
 PageAudioHandler.additionalStop = stopScheduledPlayback;
@@ -82,7 +76,6 @@ export const handleStaggeredButtons = async (
 ) => {
   stopScheduledPlayback();
   const generation = playbackGeneration;
-  staggerEnabled = true;
 
   const stimulusDuration = await pageState.getStimulusDurationMs();
   if (!stillCurrent(generation, currentTrialId)) return superseded();
@@ -113,7 +106,6 @@ export const handleStaggeredButtons = async (
     if (!stillCurrent(generation, currentTrialId)) return;
     pageState.disableReplayBtn();
   }, stimulusDuration + 110);
-  taskStore('replayEnableTimeout', replayEnableTimeout);
 
   const audioContext = jsPsych.pluginAPI.audioContext();
 
@@ -145,10 +137,6 @@ export const handleStaggeredButtons = async (
         if (!buffer && index === buttons.length - 1) finish();
       }, revealDelay);
       revealTimeouts.push(revealTimeout);
-      if (index === 0) {
-        staggerTimeout = revealTimeout;
-        taskStore('staggerTimeout', revealTimeout);
-      }
 
       if (!buffer) return;
 
@@ -170,6 +158,5 @@ export const handleStaggeredButtons = async (
 };
 
 export const disableStagger = () => {
-  staggerEnabled = false;
   stopScheduledPlayback();
 };
