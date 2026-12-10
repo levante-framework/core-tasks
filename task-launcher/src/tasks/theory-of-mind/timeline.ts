@@ -71,7 +71,7 @@ export default function buildTOMTimeline(
   const timeline = [initialPreload, initialTimeline];
 
   const blockList: StimulusType[][] = prepareMultiBlockCat(corpus, false);
-  let fillerTrials: { taskIntro: StimulusType | undefined; blockTransition: StimulusType | undefined };
+  let fillerTrials: { taskIntro: StimulusType | undefined; blockTransition: StimulusType | undefined } | null = null;
   if (fCat || downex) {
     fillerTrials = prepareTomCorpus(blockList, downex, fillerTrialIds);
   }
