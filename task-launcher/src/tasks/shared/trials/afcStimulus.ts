@@ -217,18 +217,19 @@ function getPrompt(layoutConfigMap: Record<string, LayoutConfigType>, trial?: St
 }
 
 function generateImageChoices(choices: string[], target: string) {
+  let markedButtonCorrect = false;
+
   return choices.map((choice) => {
     const imageUrl = mediaAssets.images[camelize(choice)] || mediaAssets.images.blank;
 
     // if the task is running in a cypress test, the correct answer should be indicated with 'correct' class
-    if (window.Cypress) {
-      const isCorrect = choice === target;
-      return isCorrect
-        ? `<img src=${imageUrl} alt=${choice} class='correct'/>`
-        : `<img src=${imageUrl} alt=${choice} />`;
-    } else {
-      return `<img src=${imageUrl} alt=${choice} />`;
+    // if there is no correct answer, mark all as corrrect so cypress can still advance
+    const isCorrect = choice === target;
+    if (window.Cypress && (isCorrect || (!target && !markedButtonCorrect))) {
+      markedButtonCorrect = true;
+      return `<img src=${imageUrl} alt=${choice} class='correct'/>`;
     }
+    return `<img src=${imageUrl} alt=${choice} />`;
   });
 }
 

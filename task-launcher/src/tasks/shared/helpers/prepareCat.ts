@@ -164,8 +164,19 @@ export function updateTheta(item: StimulusType, correct: boolean) {
     }
   }
 
-  jsPsych.data.addDataToLastTrial({
+  const trialData: Record<string, unknown> = {
     thetaEstimate: cat.theta,
     thetaSE: cat.seMeasurement,
-  });
+  };
+
+  const storySelectionMetadata = taskStore().storySelectionMetadata;
+  if (
+    taskStore().task === 'theory-of-mind' &&
+    storySelectionMetadata &&
+    item.block_index === storySelectionMetadata.chosenStory
+  ) {
+    trialData.storySelection = storySelectionMetadata;
+  }
+
+  jsPsych.data.addDataToLastTrial(trialData);
 }

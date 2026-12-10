@@ -38,13 +38,15 @@ export default function buildTOMTimeline(
   const initialTimeline = initTimeline(config, enterFullscreen);
   const translations: Record<string, string> = taskStore().translations;
   const validationErrorMap: Record<string, string> = {};
-  const fCat = taskStore().version === 2 && !downex;
+  const runCat = taskStore().runCat;
 
   const corpus: StimulusType[] = downex ? taskStore().corpora.downex : taskStore().corpora.stimulus;
+  // order matters: first trial is task intro, second is block transition
+  const fillerTrialIds = downex ? ['ToM-intro-downex', 'ToM-transition-downex'] : ['ToM-intro', 'ToM-transition'];
 
   const layoutConfigMap: Record<string, LayoutConfigType> = {};
   for (const c of corpus) {
-    const { itemConfig, errorMessages } = getLayoutConfig(c, translations, mediaAssets, fCat);
+    const { itemConfig, errorMessages } = getLayoutConfig(c, translations, mediaAssets, runCat, fillerTrialIds);
     layoutConfigMap[c.itemId] = itemConfig;
     if (errorMessages.length) {
       validationErrorMap[c.itemId] = errorMessages.join('; ');
@@ -67,12 +69,12 @@ export default function buildTOMTimeline(
   const timeline = [initialPreload, initialTimeline];
 
   const blockList: StimulusType[][] = prepareMultiBlockCat(corpus, false);
-  const fillerTrials = prepareTomCorpus(blockList, fCat);
-  const storyGroups = prepareStoryGroups(corpus, fCat);
+  const fillerTrials = prepareTomCorpus(blockList, runCat, fillerTrialIds);
+  const storyGroups = prepareStoryGroups(corpus, runCat);
 
   const batchedMediaAssets = batchMediaAssets(
     mediaAssets,
-    fCat && storyGroups !== undefined ? storyGroups : blockList,
+    runCat && storyGroups !== undefined ? storyGroups : blockList,
     ['item', 'answer', 'distractors'],
     ['audioFile', 'distractors'], // we need to preload audio for the staggered buttons
   );
@@ -112,7 +114,7 @@ export default function buildTOMTimeline(
   };
 
   taskStore('totalTestTrials', getRealTrials(corpus));
-  if (fCat) {
+  if (runCat) {
     const numberOfStories = taskStore().numberOfStories;
     // We can't know in advance how many trials will be in each story, so we set an arbitrarily high number
     const upperTrialLimitPerStory = 50;
@@ -128,7 +130,7 @@ export default function buildTOMTimeline(
         timeline.push(stimulusBlock(fillerTrials?.blockTransition));
       }
 
-      timeline.push({ ...setupStimulusFromStoryGroup, stimulus: '' });
+      timeline.push({ ...setupStimulusFromStoryGroup(i !== 3 && !downex), stimulus: '' });
 
       for (let j = 0; j < upperTrialLimitPerStory; j++) {
         timeline.push(stimulusBlockCat(i));
@@ -145,7 +147,7 @@ export default function buildTOMTimeline(
     });
   }
 
-  initializeCat();
+  initializeCat(-8, 6, 'EAP');
 
   timeline.push(taskFinished());
   timeline.push(exitFullscreen);

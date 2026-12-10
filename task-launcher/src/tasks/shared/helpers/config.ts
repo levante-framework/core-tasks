@@ -6,8 +6,10 @@ import _isNull from 'lodash/isNull';
 import _isUndefined from 'lodash/isUndefined';
 import _omitBy from 'lodash/omitBy';
 import type { TaskStoreDataType } from '../../../taskStore';
+import { Logger } from '../../../utils';
 import { camelize } from './camelize';
 import { getAge } from './getAge';
+import { hashString } from './hashStringToInt';
 import { isRoarApp } from './isRoarApp';
 
 export const DEFAULT_LAYOUT_CONFIG: LayoutConfigType = {
@@ -106,8 +108,12 @@ export const setSharedConfig = async (
     experimenterButtons,
     showAudioKeys,
     numberOfStories,
+    storySelection,
+    randomStorySelectionSeed,
     semThreshold,
     startingTheta,
+    priorMean,
+    priorSd,
     demoMode,
     debug,
     version,
@@ -117,10 +123,22 @@ export const setSharedConfig = async (
     _isPaused,
   } = cleanParams;
 
+  const priorMeanPresent =
+    priorMean !== undefined && priorMean !== null && priorMean !== '' && Number.isFinite(Number(priorMean));
+
   const ageYears = Number(age) || getAge(Number(birthMonth), Number(birthYear));
   // Absent, blank, or non-numeric means the limit is unset.
   const ageLimit = Number(bubblePracticeAgeLimit);
   const ageLimitIsSet = bubblePracticeAgeLimit !== '' && Number.isFinite(ageLimit);
+
+  let resolvedStorySelection: 'information' | 'random' = 'random';
+  if (storySelection === 'information' || storySelection === 'random') {
+    resolvedStorySelection = storySelection;
+  } else if (storySelection != null && String(storySelection).trim() !== '') {
+    Logger.getInstance().error(new Error(`Invalid storySelection: ${String(storySelection)}`), {
+      source: 'setSharedConfig',
+    });
+  }
 
   const config = {
     userMetadata: { ...userMetadata, age: ageYears },
@@ -151,8 +169,11 @@ export const setSharedConfig = async (
     experimenterButtons: String(experimenterButtons).trim().toLowerCase() !== 'false',
     showAudioKeys: !!showAudioKeys,
     numberOfStories: Number(numberOfStories) || 3,
+    storySelection: resolvedStorySelection,
+    randomStorySelectionSeed: hashString(String(firekit?.run?.runRef?.id || randomStorySelectionSeed || '')),
     semThreshold: Number(semThreshold),
-    startingTheta: Number(startingTheta),
+    startingTheta: priorMeanPresent ? Number(priorMean) : Number(startingTheta),
+    priorSd: Number(priorSd),
     demoMode: !!demoMode,
     debug: !!debug,
     bubblePractice: !!bubblePractice && (!ageLimitIsSet || ageYears < ageLimit),
