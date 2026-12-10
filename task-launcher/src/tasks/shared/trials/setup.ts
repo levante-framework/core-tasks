@@ -48,13 +48,13 @@ function stopIfBlockExhausted(): boolean {
 }
 
 function assignNextBlock() {
-  // Leave the cutoff in place unless this block actually advances. Dropping it on a
-  // failed advance makes a later exhaustion check use the following block's threshold.
+  
   if (stopIfBlockExhausted()) return;
 
   const thresholds: number[] = taskStore().blockThresholds;
   const nextBlockThreshold = thresholds[0];
-
+  // Leave the cutoff in place unless this block actually advances. Dropping it on a
+  // failed advance makes a later exhaustion check use the following block's threshold.
   let nextBlock = taskStore().currentCatBlock;
   if (nextBlockThreshold && cat.theta >= nextBlockThreshold) {
     nextBlock++;
