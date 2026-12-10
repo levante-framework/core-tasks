@@ -262,7 +262,7 @@ export default function buildMathTimeline(config: Record<string, any>, mediaAsse
     const downexSliderInstructionsNode = downexSliderInstructions();
     const catTrialIteration = (blockIndex: number, useDownex = false, isLastBlock = false) => ({
       timeline: [
-        useDownex ? { ...setupDownex, stimulus: '' } : { ...setupStimulusFromBlock(blockIndex), stimulus: '' },
+        useDownex ? { ...setupDownex(false), stimulus: '' } : { ...setupStimulusFromBlock(blockIndex), stimulus: '' },
         useDownex ? downexSliderInstructionsNode : { timeline: [], conditional_function: () => true },
         stimulusBlock(),
       ],

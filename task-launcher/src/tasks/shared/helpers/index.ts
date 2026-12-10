@@ -42,7 +42,7 @@ export { prepareCorpus, prepareMultiBlockCat, selectNItems, updateTheta } from '
 export * from './prepareChoices';
 export { pulseOkButton } from './pulseOkButton';
 export { setupReplayAudio } from './replayAudio';
-export { selectNextSequentialTrial } from './selectNextSequentialTrial';
+export { removeFromSequentialTrials, selectNextSequentialTrial } from './selectNextSequentialTrial';
 export { setSentryContext } from './setSentryContext';
 export * from './setSkipCurrentBlock';
 export { shouldTerminateCat } from './shouldTerminateCat';

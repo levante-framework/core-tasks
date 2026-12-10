@@ -10,6 +10,7 @@ import {
   PageAudioHandler,
   PageStateHandler,
   prepareChoices,
+  removeFromSequentialTrials,
   selectNextSequentialTrial,
   setupFullscreenButton,
   setupReplayAudio,
@@ -550,8 +551,8 @@ export const stimulus = (trial?: StimulusType) => {
 
         if (cat && !(stim.assessmentStage === 'practice_response')) {
           shouldTerminateCat();
-          const allSequentialTrials = taskStore().sequentialTrials;
-          const nextTrials = allSequentialTrials.filter((trial: StimulusType) => {
+          removeFromSequentialTrials(stim.itemId);
+          const nextTrials = taskStore().sequentialTrials.filter((trial: StimulusType) => {
             return trial.trialNumber === stim.trialNumber && trial.block_index === stim.block_index;
           });
 
