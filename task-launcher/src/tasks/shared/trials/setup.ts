@@ -1,7 +1,9 @@
 import jsPsychHTMLMultiResponse from '@jspsych-contrib/plugin-html-multi-response';
 import { taskStore } from '../../../taskStore';
-import { cat } from '../../taskSetup';
+import { cat, jsPsych } from '../../taskSetup';
 import { getStimulus, startCatBlockTimer } from '../helpers';
+import { isCatBlockExhausted } from '../helpers/catBlockExhausted';
+import { finishTaskEarly } from './finishTaskEarly';
 
 // choosing the next stimulus from the corpus occurs during the fixation trial
 // prior to the actual display of the stimulus, where user response is collected
@@ -29,13 +31,33 @@ const fixationTrial = (corpusType?: string, blockNum?: number) => {
   };
 };
 
-function assignNextBlock() {
-  const thresholds: number[] = taskStore().blockThresholds;
-  const nextBlockThreshold = thresholds.shift();
+function stopIfBlockExhausted(): boolean {
+  const currentBlock = taskStore().currentCatBlock ?? 0;
+  const blocks = taskStore().corpora?.stimulus ?? [];
+  const exhausted = isCatBlockExhausted({
+    itemsLeft: blocks[currentBlock]?.length ?? 0,
+    hasNextBlock: currentBlock + 1 < blocks.length,
+    theta: cat.theta,
+    nextBlockThreshold: taskStore().blockThresholds?.[0],
+  });
+  if (!exhausted) return false;
+  if (taskStore().effectiveStoppingRule !== 'blockExhausted') {
+    finishTaskEarly('blockExhausted');
+  }
+  return true;
+}
 
+function assignNextBlock() {
+  if (stopIfBlockExhausted()) return;
+
+  const thresholds: number[] = taskStore().blockThresholds;
+  const nextBlockThreshold = thresholds[0];
+  // Leave the cutoff in place unless this block actually advances. Dropping it on a
+  // failed advance makes a later exhaustion check use the following block's threshold.
   let nextBlock = taskStore().currentCatBlock;
   if (nextBlockThreshold && cat.theta >= nextBlockThreshold) {
     nextBlock++;
+    thresholds.shift();
   }
 
   taskStore('currentCatBlock', nextBlock);
@@ -43,8 +65,18 @@ function assignNextBlock() {
 }
 
 function selectFromCurrentCatBlock() {
-  const currentCatBlock = taskStore().currentCatBlock;
-  getStimulus('stimulus', currentCatBlock);
+  if (stopIfBlockExhausted()) return;
+
+  const currentBlock = taskStore().currentCatBlock ?? 0;
+  const itemsLeft = taskStore().corpora?.stimulus?.[currentBlock]?.length ?? 0;
+  // Empty, but theta clears the real next cutoff. Skip this stimulus so the section
+  // boundary can advance.
+  if (itemsLeft === 0) {
+    jsPsych.endCurrentTimeline();
+    return;
+  }
+
+  getStimulus('stimulus', currentBlock);
 }
 
 function selectFromStoryGroup() {
