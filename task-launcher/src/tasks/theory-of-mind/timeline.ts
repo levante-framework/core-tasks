@@ -129,7 +129,7 @@ export default function buildTOMTimeline(
     };
   };
 
-  taskStore('totalTestTrials', getRealTrials(corpus));
+  taskStore('totalTestTrials', getRealTrials(corpus, fCat || downex));
   if (fCat || downex) {
     const numberOfStories = taskStore().numberOfStories;
     for (let i = 0; i < numberOfStories; i++) {
