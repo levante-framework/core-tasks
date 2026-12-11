@@ -33,6 +33,15 @@ export const getStimulus = (corpusType: string, blockNumber?: number, storyGroup
     } else {
       itemSuggestion = cat.findNextItem(withCatGuessing(storyGroupStimuli));
     }
+  } else if (randomize) {
+    const corpusStimuli = corpus[corpusType];
+    const nextItem = corpusStimuli[Math.floor(Math.random() * corpusStimuli.length)];
+    const remainingStimuli = corpusStimuli.filter((stimulus: StimulusType) => stimulus.itemId !== nextItem.itemId);
+
+    itemSuggestion = {
+      nextStimulus: nextItem,
+      remainingStimuli: remainingStimuli,
+    };
   } else {
     itemSuggestion = cat.findNextItem(withCatGuessing(corpus[corpusType]));
   }

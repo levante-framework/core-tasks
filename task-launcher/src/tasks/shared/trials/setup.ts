@@ -85,10 +85,20 @@ function selectFromStoryGroup() {
   getStimulus('stimulus', undefined, currentStoryGroup, true);
 }
 
+function selectAtRandom(downex: boolean = false) {
+  getStimulus(downex ? 'downex' : 'stimulus', undefined, undefined, true);
+}
+
 export const setupPractice = fixationTrial('practice');
 export const setupStimulus = fixationTrial('stimulus');
 export const setupStimulusFromStoryGroup = { ...fixationTrial(), on_finish: selectFromStoryGroup, stimulus: '' };
-export const setupDownex = fixationTrial('downex');
+export const setupDownex = (randomize: boolean = false) => {
+  if (randomize) {
+    return { ...fixationTrial('downex'), on_finish: () => selectAtRandom(true), stimulus: '' };
+  } else {
+    return { ...fixationTrial('downex'), stimulus: '' };
+  }
+};
 export const setupStimulusFromBlock = (blockNum: number) => fixationTrial('stimulus', blockNum);
 export const setupStimulusFromCurrentCatBlock = {
   ...fixationTrial(),

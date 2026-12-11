@@ -1,3 +1,9 @@
+import { taskStore } from '../../../taskStore';
+
+function getTotalStoryCount(corpus: StimulusType[]) {
+  return new Set(corpus.map((trial: StimulusType) => trial.block_index)).size;
+}
+
 function subtractStoryBranchTrials(
   totalRealTrials: number,
   previousBlockStoryBranches: Record<string, number>,
@@ -16,7 +22,7 @@ function subtractStoryBranchTrials(
   return totalRealTrials;
 }
 
-export function getRealTrials(corpus: StimulusType[]) {
+export function getRealTrials(corpus: StimulusType[], useNumberOfStories: boolean = false) {
   const realTrials = corpus.filter((trial: StimulusType) => {
     return trial.assessmentStage === 'test_response';
   });
@@ -41,6 +47,13 @@ export function getRealTrials(corpus: StimulusType[]) {
   });
 
   totalRealTrials = subtractStoryBranchTrials(totalRealTrials, previousBlockStoryBranches);
+
+  if (useNumberOfStories) {
+    const totalStoryCount = getTotalStoryCount(realTrials);
+    const averageRealTrialsPerStory = totalRealTrials / totalStoryCount;
+
+    totalRealTrials = Math.floor(averageRealTrialsPerStory * taskStore().numberOfStories);
+  }
 
   return totalRealTrials;
 }

@@ -10,6 +10,7 @@ import {
   PageAudioHandler,
   PageStateHandler,
   prepareChoices,
+  removeFromSequentialTrials,
   selectNextSequentialTrial,
   setupFullscreenButton,
   setupReplayAudio,
@@ -438,8 +439,8 @@ export const afcMatch = (trial?: StimulusType) => {
         shouldTerminateCat();
         updateTheta(stim, isCorrect);
 
-        const allSequentialTrials = taskStore().sequentialTrials;
-        const nextTrials = allSequentialTrials.filter((trial: StimulusType) => {
+        removeFromSequentialTrials(stim.itemId);
+        const nextTrials = taskStore().sequentialTrials.filter((trial: StimulusType) => {
           return trial.trialNumber === stim.trialNumber && trial.trialType === stim.trialType;
         });
 
