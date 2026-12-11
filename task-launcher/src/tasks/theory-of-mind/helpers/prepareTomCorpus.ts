@@ -12,6 +12,10 @@ export function prepareTomCorpus(blockList: StimulusType[][], useDownexCorpus = 
   const newCorpus: StimulusType[] = [];
 
   blockList.forEach((block: StimulusType[]) => {
+    if (block.length === 0) {
+      return;
+    }
+
     const firstTrial = block[0];
     const remainingTrials = block.slice(1);
 
