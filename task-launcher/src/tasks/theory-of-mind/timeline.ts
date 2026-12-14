@@ -136,7 +136,7 @@ export default function buildTOMTimeline(
 
   // Story runs draw one story at a time. setPersonalStoryTotal fills in this child's total when
   // the last story is chosen. Until then the 80% check cannot pass.
-  taskStore('totalTestTrials', fCat || downex ? Number.POSITIVE_INFINITY : getRealTrials(corpus));
+  taskStore('totalTestTrials', fCat || downex ? Number.MAX_SAFE_INTEGER : getRealTrials(corpus));
   if (fCat || downex) {
     const numberOfStories = taskStore().numberOfStories;
     for (let i = 0; i < numberOfStories; i++) {
