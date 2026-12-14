@@ -1,9 +1,9 @@
 {
   "name": "@levante-framework/core-tasks",
-  "version": "1.3.28",
+  "version": "1.3.29",
   "description": "",
-  "main": "lib/index.c2d7a316.js",
-  "module": "lib/index.c2d7a316.js",
+  "main": "lib/index.0be29e7a.js",
+  "module": "lib/index.0be29e7a.js",
   "type": "module",
   "files": [
     "lib",
