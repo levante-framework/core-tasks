@@ -131,7 +131,10 @@ export default function buildTOMTimeline(
 
   taskStore('totalTestTrials', getRealTrials(corpus, fCat || downex));
   if (fCat || downex) {
-    const numberOfStories = taskStore().numberOfStories;
+    // downex draws one story from corpora.downex per iteration, so never request more than exist
+    const numberOfStories = downex
+      ? Math.min(taskStore().numberOfStories, taskStore().corpora.downex.length)
+      : taskStore().numberOfStories;
     for (let i = 0; i < numberOfStories; i++) {
       // downex trials are entirely randomized, so they cannot be preloaded in batches
       if (!downex) {
