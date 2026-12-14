@@ -154,11 +154,11 @@ export default function buildTOMTimeline(
       const thisStoryLoop = {
         timeline: [stimulusBlockCat(downex)],
         loop_function: () => {
-          const remaingTrialsInStory = taskStore().sequentialTrials.filter((trial: StimulusType) => {
+          const remainingTrialsInStory = taskStore().sequentialTrials.filter((trial: StimulusType) => {
             return trial.block_index === taskStore().nextStimulus.block_index;
           });
 
-          return remaingTrialsInStory.length > 0;
+          return remainingTrialsInStory.length > 0;
         },
       };
 
