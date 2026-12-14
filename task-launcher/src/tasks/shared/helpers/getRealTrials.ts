@@ -50,9 +50,10 @@ export function getRealTrials(corpus: StimulusType[], useNumberOfStories: boolea
 
   if (useNumberOfStories) {
     const totalStoryCount = getTotalStoryCount(realTrials);
-    const averageRealTrialsPerStory = totalRealTrials / totalStoryCount;
-
-    totalRealTrials = Math.floor(averageRealTrialsPerStory * taskStore().numberOfStories);
+    if (totalStoryCount > 0) {
+      const averageRealTrialsPerStory = totalRealTrials / totalStoryCount;
+      totalRealTrials = Math.floor(averageRealTrialsPerStory * taskStore().numberOfStories);
+    }
   }
 
   return totalRealTrials;
