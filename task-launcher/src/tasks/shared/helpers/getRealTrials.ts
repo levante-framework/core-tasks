@@ -1,3 +1,5 @@
+import { taskStore } from '../../../taskStore';
+
 function subtractStoryBranchTrials(
   totalRealTrials: number,
   previousBlockStoryBranches: Record<string, number>,
@@ -43,4 +45,18 @@ export function getRealTrials(corpus: StimulusType[]) {
   totalRealTrials = subtractStoryBranchTrials(totalRealTrials, previousBlockStoryBranches);
 
   return totalRealTrials;
+}
+
+// Stories are drawn one at a time, so this child's total is known once the last story is chosen.
+// Completed stories are counted from testTrialCount. The last story is counted here, before its
+// trials run. Until this runs, totalTestTrials stays unreachable and the 80% check cannot pass.
+export function setPersonalStoryTotal(): void {
+  const { numberOfStories, currentStoryGroup, testTrialCount, nextStimulus, sequentialTrials } = taskStore();
+  if (currentStoryGroup !== numberOfStories - 1 || !nextStimulus) return;
+
+  const storyTrials = [
+    nextStimulus,
+    ...(sequentialTrials ?? []).filter((trial: StimulusType) => trial.block_index === nextStimulus.block_index),
+  ];
+  taskStore('totalTestTrials', testTrialCount + getRealTrials(storyTrials));
 }

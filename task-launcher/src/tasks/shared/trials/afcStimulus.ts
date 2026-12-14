@@ -15,6 +15,7 @@ import {
   handleStaggeredButtons,
   PageAudioHandler,
   PageStateHandler,
+  removeFromSequentialTrials,
   selectNextSequentialTrial,
   setSentryContext,
   setSkipCurrentBlock,
@@ -542,6 +543,7 @@ function doOnFinish(
   }
 
   if (itemLayoutConfig?.blockedTrials) {
+    removeFromSequentialTrials(stimulus.itemId);
     const nextTrials = taskStore().sequentialTrials.filter((trial: StimulusType) => {
       return trial.block_index === stimulus.block_index;
     });

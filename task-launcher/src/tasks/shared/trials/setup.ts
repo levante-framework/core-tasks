@@ -1,7 +1,7 @@
 import jsPsychHTMLMultiResponse from '@jspsych-contrib/plugin-html-multi-response';
 import { taskStore } from '../../../taskStore';
 import { cat, jsPsych } from '../../taskSetup';
-import { getStimulus, startCatBlockTimer } from '../helpers';
+import { getStimulus, setPersonalStoryTotal, startCatBlockTimer } from '../helpers';
 import { isCatBlockExhausted } from '../helpers/catBlockExhausted';
 import { finishTaskEarly } from './finishTaskEarly';
 
@@ -83,12 +83,24 @@ function selectFromStoryGroup() {
   const currentStoryGroup = taskStore().currentStoryGroup;
 
   getStimulus('stimulus', undefined, currentStoryGroup, true);
+  setPersonalStoryTotal();
+}
+
+function selectAtRandom(downex: boolean = false) {
+  getStimulus(downex ? 'downex' : 'stimulus', undefined, undefined, true);
+  setPersonalStoryTotal();
 }
 
 export const setupPractice = fixationTrial('practice');
 export const setupStimulus = fixationTrial('stimulus');
 export const setupStimulusFromStoryGroup = { ...fixationTrial(), on_finish: selectFromStoryGroup, stimulus: '' };
-export const setupDownex = fixationTrial('downex');
+export const setupDownex = (randomize: boolean = false) => {
+  if (randomize) {
+    return { ...fixationTrial('downex'), on_finish: () => selectAtRandom(true), stimulus: '' };
+  } else {
+    return { ...fixationTrial('downex'), stimulus: '' };
+  }
+};
 export const setupStimulusFromBlock = (blockNum: number) => fixationTrial('stimulus', blockNum);
 export const setupStimulusFromCurrentCatBlock = {
   ...fixationTrial(),
