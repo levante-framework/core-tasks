@@ -1,6 +1,6 @@
 import { taskStore } from '../../../taskStore';
 
-export function prepareTomCorpus(blockList: StimulusType[][], useDownexCorpus = false, fillerTrialIds: string[]) {
+export function prepareTomCorpus(blockList: StimulusType[][], useDownexCorpus: boolean, fillerTrialIds: string[]) {
   const taskIntro = blockList.flat().find((trial: StimulusType) => trial.itemId === fillerTrialIds[0]);
   const blockTransition = blockList.flat().find((trial: StimulusType) => trial.itemId === fillerTrialIds[1]);
 
