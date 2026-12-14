@@ -28,7 +28,7 @@ export * from './fractionToMathML';
 export { getAssetsPerTask } from './getAssetsPerTask';
 export * from './getCorpus';
 export * from './getMediaAssets';
-export { getRealTrials } from './getRealTrials';
+export { getRealTrials, setPersonalStoryTotal } from './getRealTrials';
 export * from './getStimulus';
 export * from './getTranslations';
 export { addPracticeButtonListeners } from './handlePracticeButtons';

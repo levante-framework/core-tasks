@@ -1,7 +1,7 @@
 import jsPsychHTMLMultiResponse from '@jspsych-contrib/plugin-html-multi-response';
 import { taskStore } from '../../../taskStore';
 import { cat } from '../../taskSetup';
-import { getStimulus, startCatBlockTimer } from '../helpers';
+import { getStimulus, setPersonalStoryTotal, startCatBlockTimer } from '../helpers';
 
 // choosing the next stimulus from the corpus occurs during the fixation trial
 // prior to the actual display of the stimulus, where user response is collected
@@ -51,10 +51,12 @@ function selectFromStoryGroup() {
   const currentStoryGroup = taskStore().currentStoryGroup;
 
   getStimulus('stimulus', undefined, currentStoryGroup, true);
+  setPersonalStoryTotal();
 }
 
 function selectAtRandom(downex: boolean = false) {
   getStimulus(downex ? 'downex' : 'stimulus', undefined, undefined, true);
+  setPersonalStoryTotal();
 }
 
 export const setupPractice = fixationTrial('practice');

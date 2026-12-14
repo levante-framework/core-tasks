@@ -1,9 +1,5 @@
 import { taskStore } from '../../../taskStore';
 
-function getTotalStoryCount(corpus: StimulusType[]) {
-  return new Set(corpus.map((trial: StimulusType) => trial.block_index)).size;
-}
-
 function subtractStoryBranchTrials(
   totalRealTrials: number,
   previousBlockStoryBranches: Record<string, number>,
@@ -22,7 +18,7 @@ function subtractStoryBranchTrials(
   return totalRealTrials;
 }
 
-export function getRealTrials(corpus: StimulusType[], useNumberOfStories: boolean = false) {
+export function getRealTrials(corpus: StimulusType[]) {
   const realTrials = corpus.filter((trial: StimulusType) => {
     return trial.assessmentStage === 'test_response';
   });
@@ -48,13 +44,19 @@ export function getRealTrials(corpus: StimulusType[], useNumberOfStories: boolea
 
   totalRealTrials = subtractStoryBranchTrials(totalRealTrials, previousBlockStoryBranches);
 
-  if (useNumberOfStories) {
-    const totalStoryCount = getTotalStoryCount(realTrials);
-    if (totalStoryCount > 0) {
-      const averageRealTrialsPerStory = totalRealTrials / totalStoryCount;
-      totalRealTrials = Math.floor(averageRealTrialsPerStory * taskStore().numberOfStories);
-    }
-  }
-
   return totalRealTrials;
+}
+
+// Stories are drawn one at a time, so this child's total is known once the last story is chosen.
+// Completed stories are counted from testTrialCount. The last story is counted here, before its
+// trials run. Until this runs, totalTestTrials stays unreachable and the 80% check cannot pass.
+export function setPersonalStoryTotal(): void {
+  const { numberOfStories, currentStoryGroup, testTrialCount, nextStimulus, sequentialTrials } = taskStore();
+  if (currentStoryGroup !== numberOfStories - 1 || !nextStimulus) return;
+
+  const storyTrials = [
+    nextStimulus,
+    ...(sequentialTrials ?? []).filter((trial: StimulusType) => trial.block_index === nextStimulus.block_index),
+  ];
+  taskStore('totalTestTrials', testTrialCount + getRealTrials(storyTrials));
 }

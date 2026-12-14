@@ -130,12 +130,13 @@ export default function buildTOMTimeline(
   };
 
   // downex draws one story from corpora.downex per iteration, so never request more than exist.
-  // Clamp before getRealTrials so the totalTestTrials estimate matches the stories actually run.
   if (downex) {
     taskStore('numberOfStories', Math.min(taskStore().numberOfStories, taskStore().corpora.downex.length));
   }
 
-  taskStore('totalTestTrials', getRealTrials(corpus, fCat || downex));
+  // Story runs draw one story at a time. setPersonalStoryTotal fills in this child's total when
+  // the last story is chosen. Until then the 80% check cannot pass.
+  taskStore('totalTestTrials', fCat || downex ? Number.POSITIVE_INFINITY : getRealTrials(corpus));
   if (fCat || downex) {
     const numberOfStories = taskStore().numberOfStories;
     for (let i = 0; i < numberOfStories; i++) {
