@@ -288,7 +288,7 @@ async function doOnLoad(layoutConfigMap: Record<string, LayoutConfigType>, trial
   const stimImages = stimContainer?.querySelectorAll('img');
 
   const animations = stimImages?.length
-    ? getItemAnimations(stim, stimContainer, itemLayoutConfig?.animationTimeControl)
+    ? getItemAnimations(stim, stimImages[0], itemLayoutConfig?.animationTimeControl)
     : null;
   const animationTimeControl = itemLayoutConfig?.animationTimeControl ?? null;
   const trialAnimationConfig: TrialAnimationConfig | null =
