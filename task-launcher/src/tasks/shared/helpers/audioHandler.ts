@@ -13,6 +13,7 @@ export class PageAudioHandler {
   static audioKey: string;
   static audioUri: string;
   static audioSource?: AudioBufferSourceNode;
+  static additionalStop: (() => void) | null = null;
   static replayPresses: number;
   static replays: number = 0;
 
@@ -24,6 +25,11 @@ export class PageAudioHandler {
   };
 
   static stopAndDisconnectNode(cancelOnEnded = false) {
+    try {
+      PageAudioHandler.additionalStop?.();
+    } catch {
+      // Choice-chain cleanup must not block stopping the current node.
+    }
     if (PageAudioHandler.audioSource) {
       if (cancelOnEnded) {
         PageAudioHandler.audioSource.onended = null;

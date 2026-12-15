@@ -1,13 +1,70 @@
 import { mediaAssets } from '../../..';
 import { taskStore } from '../../../taskStore';
 import { Logger } from '../../../utils/logger';
+import { jsPsych } from '../../taskSetup';
 import { PageAudioHandler } from './audioHandler';
 import { camelize } from './camelize';
 import type { PageStateHandler } from './PageStateHandler';
 
-let staggerEnabled = true;
-let staggerTimeout: NodeJS.Timeout | null = null;
-let replayEnableTimeout: NodeJS.Timeout | null = null;
+let playbackGeneration = 0;
+let replayEnableTimeout: ReturnType<typeof setTimeout> | null = null;
+const revealTimeouts: ReturnType<typeof setTimeout>[] = [];
+const scheduledSources: AudioBufferSourceNode[] = [];
+
+function superseded(): Promise<void> {
+  return new Promise(() => {});
+}
+
+function stillCurrent(generation: number, currentTrialId?: string) {
+  if (generation !== playbackGeneration) return false;
+  if (!currentTrialId) return true;
+  return taskStore().nextStimulus?.itemId === currentTrialId;
+}
+
+function releaseSource(source: AudioBufferSourceNode) {
+  source.onended = null;
+  try {
+    source.stop();
+  } catch {
+    // stop() rejects once the node has already ended.
+  }
+  try {
+    source.disconnect();
+  } catch {
+    // Already disconnected.
+  }
+}
+
+function stopScheduledPlayback() {
+  playbackGeneration += 1;
+  if (replayEnableTimeout) clearTimeout(replayEnableTimeout);
+  replayEnableTimeout = null;
+  for (const timeout of revealTimeouts) clearTimeout(timeout);
+  revealTimeouts.length = 0;
+  const sources = scheduledSources.splice(0, scheduledSources.length);
+  for (const source of sources) releaseSource(source);
+}
+
+PageAudioHandler.additionalStop = stopScheduledPlayback;
+
+function choiceUri(audioName: string) {
+  const audioKey = camelize(audioName);
+  if (!mediaAssets.audio[audioKey]) {
+    Logger.getInstance().error(new Error(`Audio Asset not available for: ${audioName}`), {
+      source: 'handleStaggeredButtons',
+      audio: audioName,
+    });
+  }
+  return mediaAssets.audio[audioKey] || mediaAssets.audio.nullAudio;
+}
+
+function revealButton(button: HTMLButtonElement, pulseButtons: boolean) {
+  button.classList.remove('lev-staggered-grayscale', 'lev-staggered-opacity');
+  if (!pulseButtons) return;
+  button.style.animation = 'none';
+  button.offsetHeight;
+  button.style.animation = 'pulse 2s 0s 1';
+}
 
 export const handleStaggeredButtons = async (
   pageState: PageStateHandler,
@@ -17,28 +74,26 @@ export const handleStaggeredButtons = async (
   disableButtons = true,
   pulseButtons = false,
 ) => {
+  stopScheduledPlayback();
+  const generation = playbackGeneration;
+
   const stimulusDuration = await pageState.getStimulusDurationMs();
-  const intialDelay = stimulusDuration + 300;
+  if (!stillCurrent(generation, currentTrialId)) return superseded();
 
-  staggerEnabled = true;
-
-  if (replayEnableTimeout) {
-    clearTimeout(replayEnableTimeout);
-  }
-
-  if (staggerTimeout) {
-    clearTimeout(staggerTimeout);
-  }
-
-  // Disable the replay button till this animation is finished
-  replayEnableTimeout = setTimeout(() => {
-    pageState.disableReplayBtn();
-  }, stimulusDuration + 110);
+  const buffers = await Promise.all(
+    audioList.map(async (audioName) => {
+      try {
+        return (await jsPsych.pluginAPI.getAudioBuffer(choiceUri(audioName))) as AudioBuffer | null;
+      } catch {
+        return null;
+      }
+    }),
+  );
+  if (!stillCurrent(generation, currentTrialId)) return superseded();
 
   if (disableButtons) {
-    for (const jsResponseEl of buttons) {
-      // disable the buttons so that they are not active during the animation
-      jsResponseEl.classList.add(
+    for (const button of buttons) {
+      button.classList.add(
         'lev-staggered-responses',
         'lev-staggered-disabled',
         'lev-staggered-grayscale',
@@ -47,94 +102,61 @@ export const handleStaggeredButtons = async (
     }
   }
 
-  // Return a Promise that resolves when the staggered animation is complete
-  const staggerPromise = new Promise<void>((resolve) => {
-    staggerTimeout = setTimeout(() => {
-      showStaggeredBtnAndPlaySound(
-        0,
-        buttons,
-        audioList,
-        pageState,
-        resolve, // Pass the resolve function to be called when animation completes
-        currentTrialId,
-        pulseButtons,
-      );
-    }, intialDelay);
-  });
+  replayEnableTimeout = setTimeout(() => {
+    if (!stillCurrent(generation, currentTrialId)) return;
+    pageState.disableReplayBtn();
+  }, stimulusDuration + 110);
 
-  taskStore('staggerTimeout', staggerTimeout);
-  taskStore('replayEnableTimeout', replayEnableTimeout);
+  const audioContext = jsPsych.pluginAPI.audioContext();
 
-  return staggerPromise;
-};
+  return await new Promise<void>((resolve) => {
+    let settled = false;
+    const finish = () => {
+      if (settled || !stillCurrent(generation, currentTrialId)) return;
+      settled = true;
+      for (const button of buttons) button.classList.remove('lev-staggered-disabled');
+      pageState.enableReplayBtn();
+      resolve();
+    };
 
-const showStaggeredBtnAndPlaySound = (
-  index: number,
-  btnList: HTMLButtonElement[],
-  audioList: string[],
-  pageState: PageStateHandler,
-  onComplete?: () => void,
-  currentTrialId?: string,
-  pulseButtons: boolean = false,
-) => {
-  // check if the trial id has changed - we don't want overlap between trials
-  const actualTrialId = taskStore().nextStimulus?.itemId;
-  if (!staggerEnabled || (currentTrialId && currentTrialId !== actualTrialId)) {
-    return;
-  }
+    if (!audioContext || buttons.length === 0) {
+      finish();
+      return;
+    }
 
-  const btn = btnList[index];
-  btn.classList.remove('lev-staggered-grayscale', 'lev-staggered-opacity');
+    let when = audioContext.currentTime + (stimulusDuration + 300) / 1000;
+    buttons.forEach((button, index) => {
+      const buffer = buffers[index];
+      const startAt = when;
+      when += buffer?.duration ?? 0;
 
-  if (pulseButtons) {
-    btn.style.animation = 'none';
-    btn.offsetHeight; // force reflow
-    btn.style.animation = 'pulse 2s 0s 1';
-  }
+      const revealDelay = Math.max(0, (startAt - audioContext.currentTime) * 1000);
+      const revealTimeout = setTimeout(() => {
+        if (!stillCurrent(generation, currentTrialId)) return;
+        revealButton(button, pulseButtons);
+        if (!buffer && index === buttons.length - 1) finish();
+      }, revealDelay);
+      revealTimeouts.push(revealTimeout);
 
-  const audioKey = camelize(audioList[index]);
-  if (!mediaAssets.audio[audioKey]) {
-    Logger.getInstance().error(new Error(`Audio Asset not available for: ${audioList[index]}`), {
-      source: 'handleStaggeredButtons',
-      audio: audioList[index],
-    });
-  }
+      if (!buffer) return;
 
-  const audioConfig: AudioConfigType = {
-    restrictRepetition: {
-      enabled: false,
-    },
-    onEnded: () => {
-      const actualTrialId = taskStore().nextStimulus?.itemId;
-      if (!staggerEnabled || (currentTrialId && currentTrialId !== actualTrialId)) {
-        return;
-      }
-
-      if (index + 1 === btnList?.length) {
-        // Last Element
-        for (const jsResponseEl of btnList) {
-          jsResponseEl.classList.remove('lev-staggered-disabled');
+      const source = audioContext.createBufferSource();
+      source.buffer = buffer;
+      source.connect(audioContext.destination);
+      source.onended = () => {
+        try {
+          source.disconnect();
+        } catch {
+          // Already disconnected.
         }
-        pageState.enableReplayBtn();
-        onComplete?.();
-      } else {
-        //recurse
-        showStaggeredBtnAndPlaySound(
-          index + 1,
-          btnList,
-          audioList,
-          pageState,
-          onComplete,
-          currentTrialId,
-          pulseButtons,
-        );
-      }
-    },
-  };
-
-  PageAudioHandler.playAudio(audioKey, audioConfig);
+        if (index === buttons.length - 1) finish();
+      };
+      source.start(startAt);
+      scheduledSources.push(source);
+    });
+  });
 };
 
 export const disableStagger = () => {
-  staggerEnabled = false;
+  stopScheduledPlayback();
 };
