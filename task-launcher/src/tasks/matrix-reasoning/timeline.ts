@@ -122,7 +122,7 @@ export default function buildMatrixTimeline(config: Record<string, any>, mediaAs
   const downexBlock = (animate: boolean) => {
     return {
       timeline: [
-        { ...setupDownex(false), stimulus: '' },
+        { ...setupDownex, stimulus: '' },
         practiceTransition(),
         downexStimulus(layoutConfigMap, animate),
         ifRealTrialResponse,

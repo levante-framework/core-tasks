@@ -79,28 +79,19 @@ function selectFromCurrentCatBlock() {
   getStimulus('stimulus', currentBlock);
 }
 
-function selectFromStoryGroup() {
-  const currentStoryGroup = taskStore().currentStoryGroup;
+function selectFromStoryGroup(useCurrentStoryGroup: boolean, corpusType: string) {
+  const currentStoryGroup = useCurrentStoryGroup ? taskStore().currentStoryGroup : undefined;
 
-  getStimulus('stimulus', undefined, currentStoryGroup, true);
-  setPersonalStoryTotal();
-}
-
-function selectAtRandom(downex: boolean = false) {
-  getStimulus(downex ? 'downex' : 'stimulus', undefined, undefined, true);
+  getStimulus(corpusType, undefined, currentStoryGroup, taskStore().storySelection);
   setPersonalStoryTotal();
 }
 
 export const setupPractice = fixationTrial('practice');
 export const setupStimulus = fixationTrial('stimulus');
-export const setupStimulusFromStoryGroup = { ...fixationTrial(), on_finish: selectFromStoryGroup, stimulus: '' };
-export const setupDownex = (randomize: boolean = false) => {
-  if (randomize) {
-    return { ...fixationTrial('downex'), on_finish: () => selectAtRandom(true), stimulus: '' };
-  } else {
-    return { ...fixationTrial('downex'), stimulus: '' };
-  }
+export const setupStimulusFromStoryGroup = (useCurrentStoryGroup: boolean, corpusType: string) => {
+  return { ...fixationTrial(), on_finish: () => selectFromStoryGroup(useCurrentStoryGroup, corpusType), stimulus: '' };
 };
+export const setupDownex = fixationTrial('downex');
 export const setupStimulusFromBlock = (blockNum: number) => fixationTrial('stimulus', blockNum);
 export const setupStimulusFromCurrentCatBlock = {
   ...fixationTrial(),

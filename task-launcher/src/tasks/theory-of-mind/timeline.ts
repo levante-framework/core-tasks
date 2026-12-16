@@ -12,6 +12,7 @@ import {
   reportCorpusValidationErrors,
   selectNextSequentialTrial,
 } from '../shared/helpers';
+import { resetStorySelectionRng } from '../shared/helpers/getStimulus';
 import { preloadSharedAudio } from '../shared/helpers/preloadSharedAudio';
 // trials
 import {
@@ -19,7 +20,6 @@ import {
   enterFullscreen,
   exitFullscreen,
   fixationOnly,
-  setupDownex,
   setupStimulus,
   setupStimulusFromStoryGroup,
   taskFinished,
@@ -34,13 +34,15 @@ export default function buildTOMTimeline(
   allowDownex: boolean,
 ) {
   initTrialSaving(config);
+  resetStorySelectionRng();
+
   // guard against downex items not being present in corpus before downex is enabled
   const hasDownexItems = taskStore().corpora.downex.length > 0;
   const downex = taskStore().heavyInstructions && allowDownex && hasDownexItems;
   const initialTimeline = initTimeline(config, enterFullscreen);
   const translations: Record<string, string> = taskStore().translations;
   const validationErrorMap: Record<string, string> = {};
-  const fCat = taskStore().version === 2 && !downex;
+  const runCat = taskStore().runCat;
 
   const corpus: StimulusType[] = downex ? taskStore().corpora.downex : taskStore().corpora.stimulus;
   // order matters: first trial is task intro, second is block transition
@@ -48,7 +50,13 @@ export default function buildTOMTimeline(
 
   const layoutConfigMap: Record<string, LayoutConfigType> = {};
   for (const c of corpus) {
-    const { itemConfig, errorMessages } = getLayoutConfig(c, translations, mediaAssets, fCat || downex, fillerTrialIds);
+    const { itemConfig, errorMessages } = getLayoutConfig(
+      c,
+      translations,
+      mediaAssets,
+      runCat || downex,
+      fillerTrialIds,
+    );
     layoutConfigMap[c.itemId] = itemConfig;
     if (errorMessages.length) {
       validationErrorMap[c.itemId] = errorMessages.join('; ');
@@ -72,15 +80,15 @@ export default function buildTOMTimeline(
 
   const blockList: StimulusType[][] = prepareMultiBlockCat(corpus, false);
   let fillerTrials: { taskIntro: StimulusType | undefined; blockTransition: StimulusType | undefined } | null = null;
-  if (fCat || downex) {
+  if (runCat || downex) {
     fillerTrials = prepareTomCorpus(blockList, downex, fillerTrialIds);
   }
 
-  const storyGroups = prepareStoryGroups(corpus, fCat);
+  const storyGroups = prepareStoryGroups(corpus, runCat);
 
   const batchedMediaAssets = batchMediaAssets(
     mediaAssets,
-    fCat && storyGroups !== undefined ? storyGroups : blockList,
+    runCat && storyGroups !== undefined ? storyGroups : blockList,
     ['item', 'answer', 'distractors'],
     ['audioFile', 'distractors'], // we need to preload audio for the staggered buttons
   );
@@ -136,8 +144,8 @@ export default function buildTOMTimeline(
 
   // Story runs draw one story at a time. setPersonalStoryTotal fills in this child's total when
   // the last story is chosen. Until then the 80% check cannot pass.
-  taskStore('totalTestTrials', fCat || downex ? Number.MAX_SAFE_INTEGER : getRealTrials(corpus));
-  if (fCat || downex) {
+  taskStore('totalTestTrials', runCat || downex ? Number.MAX_SAFE_INTEGER : getRealTrials(corpus));
+  if (runCat || downex) {
     const numberOfStories = taskStore().numberOfStories;
     for (let i = 0; i < numberOfStories; i++) {
       // downex trials are entirely randomized, so they cannot be preloaded in batches
@@ -153,7 +161,10 @@ export default function buildTOMTimeline(
         timeline.push(stimulusBlock(fillerTrials?.blockTransition));
       }
 
-      timeline.push({ ...(downex ? setupDownex(true) : setupStimulusFromStoryGroup), stimulus: '' });
+      timeline.push({
+        ...setupStimulusFromStoryGroup(i !== 3 && !downex, downex ? 'downex' : 'stimulus'),
+        stimulus: '',
+      });
 
       const thisStoryLoop = {
         timeline: [stimulusBlockCat(downex)],
@@ -179,7 +190,7 @@ export default function buildTOMTimeline(
     });
   }
 
-  initializeCat();
+  initializeCat(-8, 6, 'EAP');
 
   timeline.push(taskFinished());
   timeline.push(exitFullscreen);
