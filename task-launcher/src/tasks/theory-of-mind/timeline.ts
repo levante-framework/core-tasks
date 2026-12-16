@@ -12,6 +12,7 @@ import {
   reportCorpusValidationErrors,
   selectNextSequentialTrial,
 } from '../shared/helpers';
+import { resetStorySelectionRng } from '../shared/helpers/getStimulus';
 import { preloadSharedAudio } from '../shared/helpers/preloadSharedAudio';
 // trials
 import {
@@ -33,6 +34,8 @@ export default function buildTOMTimeline(
   allowDownex: boolean,
 ) {
   initTrialSaving(config);
+  resetStorySelectionRng();
+
   // guard against downex items not being present in corpus before downex is enabled
   const hasDownexItems = taskStore().corpora.downex.length > 0;
   const downex = taskStore().heavyInstructions && allowDownex && hasDownexItems;

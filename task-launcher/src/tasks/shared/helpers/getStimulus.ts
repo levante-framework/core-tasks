@@ -14,8 +14,13 @@ type ItemSuggestion = {
 };
 
 // rng for story selection in theory of mind
-let rng: () => number;
-let rngSeed: string;
+let rng: (() => number) | undefined;
+let rngSeed: string | undefined;
+
+export function resetStorySelectionRng() {
+  rng = undefined;
+  rngSeed = undefined;
+}
 
 function selectTheoryOfMindStimulus(
   selectionPool: StimulusType[],
