@@ -14,11 +14,10 @@ type ItemSuggestion = {
 };
 
 // rng for story selection in theory of mind
-let rng: (() => number) | undefined;
+let rng: () => number;
 let rngSeed: string | undefined;
 
 export function resetStorySelectionRng() {
-  rng = undefined;
   rngSeed = undefined;
 }
 
