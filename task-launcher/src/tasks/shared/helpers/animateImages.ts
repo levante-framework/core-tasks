@@ -131,18 +131,14 @@ export function displaceAnimation(
   addCursorPulse();
 }
 
-function swapImage(container: HTMLElement, image: string) {
-  container.innerHTML = `<img 
-    id="stim-image"
-    src=${mediaAssets.images[image]} 
-    alt="Image not loading: ${mediaAssets.images[image]}. Please continue the task." 
-  />`;
+function swapImage(img: HTMLImageElement, image: string) {
+  img.src = mediaAssets.images[image];
 }
 
 function parseCorpusAnimation(
   animationType: string,
   animationTargetId: string,
-  stimContainer: HTMLElement,
+  stimImage: HTMLImageElement,
 ): () => void {
   const targetImageSrc = mediaAssets.images[camelize(animationTargetId)];
   const targetElement = document.querySelector(`img[src='${targetImageSrc}']`) as HTMLElement;
@@ -154,7 +150,7 @@ function parseCorpusAnimation(
       };
     case 'stimulus-image-swap':
       return () => {
-        swapImage(stimContainer, camelize(animationTargetId));
+        swapImage(stimImage, camelize(animationTargetId));
       };
     default:
       return () => {};
@@ -164,7 +160,7 @@ function parseCorpusAnimation(
 // returns an array of functions that animate DOM elements by itemId for items with custom animations
 export function getItemAnimations(
   stim: StimulusType,
-  stimContainer: HTMLElement,
+  stimImage: HTMLImageElement,
   animationTimeControl: 'timestamp' | 'audio-file' | null,
 ): (() => void)[] | null {
   if (!stim.animationTypes || !stim.animationTargets) {
@@ -187,7 +183,7 @@ export function getItemAnimations(
   const animations: (() => void)[] = [];
 
   for (let i = 0; i < stim.animationTypes.length; i++) {
-    animations.push(parseCorpusAnimation(stim.animationTypes[i], stim.animationTargets[i], stimContainer));
+    animations.push(parseCorpusAnimation(stim.animationTypes[i], stim.animationTargets[i], stimImage));
   }
 
   return animations;

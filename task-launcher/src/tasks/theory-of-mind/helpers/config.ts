@@ -16,7 +16,7 @@ export const getLayoutConfig = (
   stimulus: StimulusType,
   translations: Record<string, string>,
   mediaAssets: MediaAssetsType,
-  cat: boolean,
+  blockTrials: boolean,
   fillerTrialIds: string[],
 ): GetConfigReturnType => {
   const { answer, distractors, trialType } = stimulus;
@@ -51,7 +51,7 @@ export const getLayoutConfig = (
     defaultConfig.disableOkButton = true;
   }
 
-  defaultConfig.blockedTrials = cat && !fillerTrialIds.includes(stimulus.itemId);
+  defaultConfig.blockedTrials = blockTrials && !fillerTrialIds.includes(stimulus.itemId);
 
   defaultConfig.animationTimeControl = stimulus.animationTimestamps?.length
     ? 'timestamp'

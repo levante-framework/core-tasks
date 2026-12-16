@@ -41,7 +41,7 @@ function selectTheoryOfMindStimulus(
     };
   }
 
-  if (taskStore().runCat) {
+  if (taskStore().runCat || corpusType === 'downex') {
     if (storySelection === 'information') {
       const informationSelectionPool = selectionPool;
       storySelectionCandidates = buildStoryCandidates(selectionPool, cat.theta);

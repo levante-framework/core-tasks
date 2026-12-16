@@ -15,6 +15,7 @@ import {
   handleStaggeredButtons,
   PageAudioHandler,
   PageStateHandler,
+  removeFromSequentialTrials,
   selectNextSequentialTrial,
   setSentryContext,
   setSkipCurrentBlock,
@@ -288,7 +289,7 @@ async function doOnLoad(layoutConfigMap: Record<string, LayoutConfigType>, trial
   const stimImages = stimContainer?.querySelectorAll('img');
 
   const animations = stimImages?.length
-    ? getItemAnimations(stim, stimContainer, itemLayoutConfig?.animationTimeControl)
+    ? getItemAnimations(stim, stimImages[0], itemLayoutConfig?.animationTimeControl)
     : null;
   const animationTimeControl = itemLayoutConfig?.animationTimeControl ?? null;
   const trialAnimationConfig: TrialAnimationConfig | null =
@@ -543,6 +544,7 @@ function doOnFinish(
   }
 
   if (itemLayoutConfig?.blockedTrials) {
+    removeFromSequentialTrials(stimulus.itemId);
     const nextTrials = taskStore().sequentialTrials.filter((trial: StimulusType) => {
       return trial.block_index === stimulus.block_index;
     });

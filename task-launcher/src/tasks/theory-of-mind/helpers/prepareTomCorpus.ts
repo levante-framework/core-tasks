@@ -1,10 +1,6 @@
 import { taskStore } from '../../../taskStore';
 
-export function prepareTomCorpus(blockList: StimulusType[][], fCat: boolean, fillerTrialIds: string[]) {
-  if (!fCat) {
-    return null;
-  }
-
+export function prepareTomCorpus(blockList: StimulusType[][], useDownexCorpus: boolean, fillerTrialIds: string[]) {
   const taskIntro = blockList.flat().find((trial: StimulusType) => trial.itemId === fillerTrialIds[0]);
   const blockTransition = blockList.flat().find((trial: StimulusType) => trial.itemId === fillerTrialIds[1]);
 
@@ -16,6 +12,10 @@ export function prepareTomCorpus(blockList: StimulusType[][], fCat: boolean, fil
   const newCorpus: StimulusType[] = [];
 
   blockList.forEach((block: StimulusType[]) => {
+    if (block.length === 0) {
+      return;
+    }
+
     const firstTrial = block[0];
     const remainingTrials = block.slice(1);
 
@@ -24,7 +24,8 @@ export function prepareTomCorpus(blockList: StimulusType[][], fCat: boolean, fil
   });
 
   taskStore('sequentialTrials', sequentialTrials);
-  taskStore('corpora', { stimulus: newCorpus });
+  const corpusKey = useDownexCorpus ? 'downex' : 'stimulus';
+  taskStore('corpora', { ...taskStore().corpora, [corpusKey]: newCorpus });
 
   return {
     taskIntro: taskIntro,
