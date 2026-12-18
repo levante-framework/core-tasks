@@ -20,6 +20,8 @@ let launchedAtMs: number | null = null;
 let reported = false;
 let launchedTaskName = '';
 let launchedLanguage = '';
+let observer: PerformanceObserver | undefined;
+let observedEntries: MediaResourceEntry[] = [];
 
 function isAssetUrl(name: string) {
   try {
@@ -69,32 +71,41 @@ export function summarizeMediaResources(entries: MediaResourceEntry[], sinceMs: 
   return summary;
 }
 
+export function stopMediaObservation() {
+  observer?.disconnect();
+  observer = undefined;
+  observedEntries = [];
+}
+
 function readResourceEntries(): MediaResourceEntry[] {
-  if (typeof performance === 'undefined' || typeof performance.getEntriesByType !== 'function') return [];
-  return performance.getEntriesByType('resource').map((entry) => {
-    const resource = entry as PerformanceResourceTiming;
-    return {
-      name: resource.name,
-      startTime: resource.startTime,
-      responseEnd: resource.responseEnd ?? 0,
-      duration: resource.duration ?? 0,
-    };
-  });
+  if (!observer) return (performance.getEntriesByType?.('resource') ?? []) as PerformanceResourceTiming[];
+  return observedEntries.concat(observer.takeRecords() as PerformanceResourceTiming[]);
 }
 
 export function markTaskLaunched(taskName: string, language: string, nowMs = performance.now()) {
+  stopMediaObservation();
   launchedAtMs = nowMs;
   reported = false;
   launchedTaskName = taskName;
   launchedLanguage = language;
+  if (!globalThis.PerformanceObserver?.supportedEntryTypes?.includes('resource')) return;
+  try {
+    const entries = observedEntries;
+    observer = new PerformanceObserver((list) => {
+      entries.push(...(list.getEntries() as PerformanceResourceTiming[]));
+    });
+    observer.observe({ entryTypes: ['resource'] });
+  } catch {
+    stopMediaObservation();
+  }
 }
 
-export function reportTaskMediaReady(nowMs = performance.now(), entries = readResourceEntries()) {
+export function reportTaskMediaReady(nowMs = performance.now(), entries?: MediaResourceEntry[]) {
   if (reported || launchedAtMs == null) return;
   reported = true;
   const readyMs = Math.max(0, Math.round(nowMs - launchedAtMs));
-  const summary = summarizeMediaResources(entries, launchedAtMs);
   try {
+    const summary = summarizeMediaResources(entries ?? readResourceEntries(), launchedAtMs);
     Logger.getInstance().capture('Task media ready', {
       taskName: launchedTaskName,
       language: launchedLanguage,
@@ -103,5 +114,7 @@ export function reportTaskMediaReady(nowMs = performance.now(), entries = readRe
     });
   } catch {
     return;
+  } finally {
+    stopMediaObservation();
   }
 }

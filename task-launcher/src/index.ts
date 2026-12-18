@@ -13,7 +13,7 @@ import type { RoarAppkit } from '@levante-framework/firekit';
 import { setTaskStore, taskStore } from './taskStore';
 import { getBucketName } from './tasks/shared/helpers/getBucketName';
 import { isDevAssetBucket } from './tasks/shared/helpers/isDevAssetBucket';
-import { markTaskLaunched } from './tasks/shared/helpers/taskMediaReady';
+import { markTaskLaunched, stopMediaObservation } from './tasks/shared/helpers/taskMediaReady';
 import taskConfig from './tasks/taskConfig';
 import { jsPsych } from './tasks/taskSetup';
 import { InitPageSetup, Logger } from './utils';
@@ -171,6 +171,7 @@ export class TaskLauncher {
         : () => this.firekit?.run?.completed === true && taskStore().taskComplete;
 
     await isTaskFinished(checkTaskFinished);
+    stopMediaObservation();
 
     this.firekit?.updateStopReason(taskStore().effectiveStoppingRule);
   }
@@ -180,6 +181,7 @@ export class TaskLauncher {
     taskStore('taskAborted', true);
     taskStore('taskComplete', true);
     if (!this.started) return;
+    stopMediaObservation();
     jsPsych.endExperiment();
   }
 }
