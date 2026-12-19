@@ -84,12 +84,10 @@ describe('reportTaskMediaReady', () => {
     const disconnect = vi.fn();
     const observe = vi.fn();
     const takeRecords = vi.fn(() => [image]);
-    const mockObserver = vi.fn((callback: PerformanceObserverCallback) => ({
-      observe,
-      disconnect,
-      takeRecords,
-      callback,
-    }));
+    function MockPerformanceObserver(callback: PerformanceObserverCallback) {
+      return { observe, disconnect, takeRecords, callback };
+    }
+    const mockObserver = vi.fn(MockPerformanceObserver);
     vi.stubGlobal('PerformanceObserver', Object.assign(mockObserver, { supportedEntryTypes: ['resource'] }));
 
     markTaskLaunched('intro', 'en-US', 900);
