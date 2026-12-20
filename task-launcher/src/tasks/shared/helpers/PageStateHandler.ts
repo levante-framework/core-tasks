@@ -7,6 +7,10 @@ import { mediaAssets } from '../../..';
 import { jsPsych } from '../../taskSetup';
 import { camelize } from './camelize';
 
+function isDecodedClip(clip: unknown): clip is AudioBuffer {
+  return typeof AudioBuffer !== 'undefined' && clip instanceof AudioBuffer;
+}
+
 export class PageStateHandler {
   audioFile: string | string[];
   audioUri: string | string[];
@@ -44,12 +48,15 @@ export class PageStateHandler {
 
   async getStimulusDurationMs() {
     const buffer = await this.getbuffer();
-
-    if (buffer instanceof AudioBuffer) {
-      return buffer.duration * 1000;
-    } else {
-      return buffer.reduce((acc, curr) => acc + curr.duration * 1000, 0);
+    const clips = Array.isArray(buffer) ? buffer : [buffer];
+    const names = Array.isArray(this.audioFile) ? this.audioFile : [this.audioFile];
+    const missing = names.filter((_, index) => !isDecodedClip(clips[index]));
+    if (missing.length) {
+      const error = new Error(`narration clip not loaded: ${missing.join(', ')}`);
+      jsPsych.endExperiment();
+      throw error;
     }
+    return clips.reduce((total, clip) => total + (clip as AudioBuffer).duration * 1000, 0);
   }
 
   isReplayBtnEnabled() {
