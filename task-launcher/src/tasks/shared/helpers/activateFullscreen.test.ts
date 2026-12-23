@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Logger } from '../../../utils/logger';
 import { activateFullscreen } from './activateFullscreen';
 
-const requestFullscreen = vi.fn(() => Promise.resolve());
+const requestFullscreen = vi.fn((..._args: unknown[]) => Promise.resolve());
 
 vi.mock('fscreen', () => ({
   default: {
