@@ -1,5 +1,6 @@
 import { mediaAssets } from '../../..';
 import { taskStore } from '../../../taskStore';
+import { Logger } from '../../../utils/logger';
 import { cat, jsPsych } from '../../taskSetup';
 import { checkEndTaskEarly, getActiveTaskElapsedMs } from './appTimer';
 import { camelize } from './camelize';
@@ -81,9 +82,10 @@ export const getStimulus = (corpusType: string, blockNumber?: number, storyGroup
       resumeUnlessExperimenterPaused();
     })
     .catch((error) => {
-      // fail open so a buffer-load error can't leave the task paused forever
-      console.error('checkEndTaskEarly failed:', error);
+      // resume so an error can't leave the task paused forever; if the narration
+      // clip is missing, the run has already been ended and resuming lets it close
       resumeUnlessExperimenterPaused();
+      Logger.getInstance().error(error, { source: 'checkEndTaskEarly' });
     });
 
   // store the item for use in the trial

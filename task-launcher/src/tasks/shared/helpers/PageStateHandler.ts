@@ -4,8 +4,10 @@
  */
 
 import { mediaAssets } from '../../..';
+import { taskStore } from '../../../taskStore';
 import { jsPsych } from '../../taskSetup';
 import { camelize } from './camelize';
+import { loadAudioBuffer } from './loadAudioBuffer';
 
 function isDecodedClip(clip: unknown): clip is AudioBuffer {
   return typeof AudioBuffer !== 'undefined' && clip instanceof AudioBuffer;
@@ -36,11 +38,12 @@ export class PageStateHandler {
       return this.audioBuffer;
     }
     if (typeof this.audioUri === 'string') {
-      this.audioBuffer = (await jsPsych.pluginAPI.getAudioBuffer(this.audioUri)) as AudioBuffer;
+      this.audioBuffer = (await loadAudioBuffer(this.audioUri).catch(() => null)) as AudioBuffer;
       return this.audioBuffer;
     } else {
+      // a failed load becomes null so getStimulusDurationMs can name the clip
       this.audioBuffer = (await Promise.all(
-        this.audioUri.map(async (audio: string) => jsPsych.pluginAPI.getAudioBuffer(audio)),
+        this.audioUri.map((audio: string) => loadAudioBuffer(audio).catch(() => null)),
       )) as AudioBuffer[];
       return this.audioBuffer;
     }
@@ -52,9 +55,13 @@ export class PageStateHandler {
     const names = Array.isArray(this.audioFile) ? this.audioFile : [this.audioFile];
     const missing = names.filter((_, index) => !isDecodedClip(clips[index]));
     if (missing.length) {
-      const error = new Error(`narration clip not loaded: ${missing.join(', ')}`);
+      // without taskAborted, ending the experiment would mark the run completed
+      if (taskStore().effectiveStoppingRule !== 'sufficientTrials') {
+        taskStore('effectiveStoppingRule', 'errorOut');
+      }
+      taskStore('taskAborted', true);
       jsPsych.endExperiment();
-      throw error;
+      throw new Error(`narration clip not loaded: ${missing.join(', ')}`);
     }
     return clips.reduce((total, clip) => total + (clip as AudioBuffer).duration * 1000, 0);
   }

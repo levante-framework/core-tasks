@@ -3,6 +3,7 @@ import { taskStore } from '../../../taskStore';
 import { jsPsych } from '../../taskSetup';
 import { appendAudioKey } from './audioKeysContainer';
 import { camelize } from './camelize';
+import { loadAudioBuffer } from './loadAudioBuffer';
 
 export class PageAudioHandler {
   constructor() {
@@ -35,7 +36,7 @@ export class PageAudioHandler {
   }
 
   static async getAudioDuration(audioUri: string) {
-    const audioBuffer = (await jsPsych.pluginAPI.getAudioBuffer(audioUri)) as AudioBuffer | null;
+    const audioBuffer = await loadAudioBuffer(audioUri);
     return audioBuffer?.duration;
   }
 
@@ -79,7 +80,7 @@ export class PageAudioHandler {
       const jsPsychAudioCtx = jsPsych.pluginAPI.audioContext();
 
       // Returns a promise of the AudioBuffer of the preloaded file path.
-      const audioBuffer = (await jsPsych.pluginAPI.getAudioBuffer(audioUri)) as AudioBuffer | null;
+      const audioBuffer = await loadAudioBuffer(audioUri);
 
       const audioSource: AudioBufferSourceNode = jsPsychAudioCtx.createBufferSource();
       PageAudioHandler.audioSource = audioSource;
