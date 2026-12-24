@@ -62,7 +62,7 @@ export function stimulus(
 
         const currentTrialTimeout = jsPsych.pluginAPI.setTimeout(() => {
           if (taskStore().isPaused || taskStore().currentTrialTimeoutId !== currentTrialTimeout) return;
-          jsPsych.finishTrial();
+          jsPsych.finishTrial({ button_response: null, keyboard_response: null });
         }, presentationTime);
 
         taskStore('currentTrialTimeoutId', currentTrialTimeout);
@@ -108,7 +108,7 @@ export function stimulus(
       const stimulusType = jsPsych.timelineVariable('stimulus');
 
       // Non-practice trials have a time limit and can time out; for practice trials this just flags an absent response.
-      data.timedOut = data.button_response === null && data.keyboard_response === null;
+      data.timedOut = data.button_response == null && data.keyboard_response == null;
 
       // get response position
       let response: number | null;
