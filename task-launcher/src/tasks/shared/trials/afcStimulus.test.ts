@@ -75,14 +75,36 @@ const trial = {
   distractors: 'a,b,c',
 };
 
-const layoutConfigMap = {
+const layoutConfigMap: Record<string, LayoutConfigType> = {
   'item-1': {
-    response: {
-      values: ['w', 'x', 'y', 'z'],
-      target: 'y',
+    playAudioOnLoad: true,
+    staggered: { enabled: false, trialTypes: [] },
+    classOverrides: {
+      buttonContainerClassList: ['lev-response-row', 'multi-4'],
+      buttonClassList: ['image'],
+      promptClassList: ['lev-row-container', 'instruction'],
+      stimulusContainerClassList: ['lev-stim-content-x-3'],
     },
+    prompt: { enabled: true, aboveStimulus: true },
+    equalSizeStim: false,
+    disableButtonsWhenAudioPlaying: false,
+    isPracticeTrial: false,
+    isInstructionTrial: false,
+    randomizeChoiceOrder: false,
+    isStaggered: false,
+    isImageButtonResponse: false,
+    showStimImage: true,
+    response: {
+      target: 'y',
+      displayValues: ['w', 'x', 'y', 'z'],
+      values: ['w', 'x', 'y', 'z'],
+      targetIndex: 2,
+    },
+    inCorrectTrialConfig: { onIncorrectTrial: 'end' },
+    multiStimImage: false,
+    disableOkButton: true,
+    animationTimeControl: null,
     givePracticeFeedback: false,
-    inCorrectTrialConfig: { onIncorrectTrial: 'continue' },
   },
 };
 
