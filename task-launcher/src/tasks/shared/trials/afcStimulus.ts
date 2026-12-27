@@ -441,7 +441,7 @@ function doOnFinish(
   const { runCat, corpus } = taskStore();
   let responseValue = null;
   let target = null;
-  const responseIndex = null;
+  let responseIndex = null;
 
   if (stimulus.trialType !== 'instructions') {
     if (itemLayoutConfig) {
@@ -449,7 +449,8 @@ function doOnFinish(
       if (!response) {
         throw new Error('Choices not defined in the config');
       }
-      responseValue = response.values[data.button_response];
+      responseIndex = data.button_response;
+      responseValue = response.values[responseIndex];
       target = response.target;
       data.correct = responseValue === target;
     }
