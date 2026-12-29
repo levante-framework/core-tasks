@@ -371,18 +371,6 @@ export const legacyStimulus = (trial?: StimulusType) => {
           selectNextSequentialTrial(nextTrials);
         }
       }
-
-      if (stim.trialType === 'test-dimensions' || stim.assessmentStage === 'practice_response') {
-        const calculatedRt = Math.round(endTime - startTime);
-
-        jsPsych.data.addDataToLastTrial({
-          rt: calculatedRt,
-        });
-      }
-
-      if (stim.assessmentStage === 'test_response') {
-        taskStore.transact('testTrialCount', (oldVal: number) => oldVal + 1);
-      }
     },
   };
 };
