@@ -12,10 +12,13 @@ import { withCatGuessing } from './getCorpus';
 export const getStimulus = (corpusType: string, blockNumber?: number, storyGroup?: number, randomize = false) => {
   let itemSuggestion: any;
   const corpus = taskStore().corpora;
+  // Non-adaptive runs have no difficulty values, so jsCAT would rank their items by chance level
+  // instead of keeping the corpus order. 'fixed' takes items in the order given.
+  const itemSelect = taskStore().runCat ? undefined : 'fixed';
 
   if (blockNumber != null) {
     // if block number is specified, get next item from only the indicated block of the corpus
-    itemSuggestion = cat.findNextItem(withCatGuessing(corpus[corpusType][blockNumber]));
+    itemSuggestion = cat.findNextItem(withCatGuessing(corpus[corpusType][blockNumber]), itemSelect);
   } else if (storyGroup != null) {
     // if story group is specified (only for ToM), get next item from only the indicated story group of the corpus
     const storyGroupStimuli = corpus[corpusType].filter((stimulus: StimulusType) => stimulus.storyGroup === storyGroup);
@@ -31,7 +34,7 @@ export const getStimulus = (corpusType: string, blockNumber?: number, storyGroup
         remainingStimuli: remainingStimuli,
       };
     } else {
-      itemSuggestion = cat.findNextItem(withCatGuessing(storyGroupStimuli));
+      itemSuggestion = cat.findNextItem(withCatGuessing(storyGroupStimuli), itemSelect);
     }
   } else if (randomize) {
     const corpusStimuli = corpus[corpusType];
@@ -43,7 +46,7 @@ export const getStimulus = (corpusType: string, blockNumber?: number, storyGroup
       remainingStimuli: remainingStimuli,
     };
   } else {
-    itemSuggestion = cat.findNextItem(withCatGuessing(corpus[corpusType]));
+    itemSuggestion = cat.findNextItem(withCatGuessing(corpus[corpusType]), itemSelect);
   }
 
   const stimAudio = itemSuggestion.nextStimulus.audioFile;
